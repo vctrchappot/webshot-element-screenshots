@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Testseite</title><style>
+  body { margin: 0; background: #00ff00; height: 3000px; }
+  #box { position: absolute; left: 100px; top: 150px; width: 200px; height: 100px; background: #ff0000; }
+  #tall { position: absolute; left: 400px; top: 60px; width: 300px; height: 2500px;
+          background: repeating-linear-gradient(#000000 0 100px, #ffffff 100px 200px); }
+  #fixed { position: fixed; left: 0; top: 0; width: 100%; height: 40px; background: #0000ff; }
+  #edge { position: absolute; left: 0; top: 0; width: 50px; height: 50px; background: #ff00ff; }
+  a#lnk { position: absolute; left: 100px; top: 400px; display:block; width: 120px; height: 40px; background: #ffff00; }
+</style></head><body>
+  <div id="box"></div><div id="tall"></div><div id="edge"></div>
+  <a id="lnk" href="https://example.com/">Link</a>
+  <div id="fixed"></div>
+</body></html>

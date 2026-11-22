@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebShot Editor</title>
+    <link rel="icon" href="../icons/icon-32.png" />
+    <link rel="stylesheet" href="../lib/ui.css" />
+    <link rel="stylesheet" href="editor.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="../icons/icon-32.png" width="26" height="26" alt="" />
+        <div>
+          <strong>WebShot</strong>
+          <span id="source" class="source"></span>
+        </div>
+      </div>
+      <div class="top-actions" id="top-actions" hidden>
+        <button id="copy" class="btn" type="button" title="In die Zwischenablage kopieren (Strg+C)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Kopieren
+        </button>
+        <button id="download" class="btn btn-primary" type="button" title="Herunterladen (Strg+S)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          Herunterladen
+        </button>
+      </div>
+    </header>
+
+    <div class="layout" id="layout" hidden>
+      <main class="stage">
+        <p id="note" class="note" hidden></p>
+        <div id="viewport" class="viewport fit">
+          <canvas id="preview" class="checker" aria-label="Vorschau"></canvas>
+        </div>
+        <div class="stage-bar">
+          <span id="dims" class="dims"></span>
+          <div class="ws-seg zoom" role="radiogroup" aria-label="Zoom">
+            <button type="button" class="ws-seg-btn active" data-zoom="fit">Einpassen</button>
+            <button type="button" class="ws-seg-btn" data-zoom="actual">Originalgröße</button>
+          </div>
+        </div>
+      </main>
+
+      <aside class="panel">
+        <div id="controls"></div>
+        <div class="panel-actions">
+          <button id="make-default" class="btn" type="button" title="Diese Einstellungen für künftige Aufnahmen verwenden">Als Standard übernehmen</button>
+          <button id="revert" class="btn btn-ghost" type="button" title="Einstellungen der Aufnahme wiederherstellen">Zurücksetzen</button>
+        </div>
+        <dl id="info" class="info"></dl>
+      </aside>
+    </div>
+
+    <div id="empty" class="empty" hidden>
+      <img src="../icons/icon-128.png" width="72" height="72" alt="" />
+      <h1>Noch keine Aufnahmen</h1>
+      <p>Klicke in der Symbolleiste auf WebShot oder drücke <kbd id="empty-shortcut">Alt+Shift+S</kbd> auf einer Webseite und wähle ein Element aus.</p>
+    </div>
+
+    <section class="history" id="history-section" hidden>
+      <div class="history-head">
+        <h2>Verlauf</h2>
+        <span class="ws-muted">Die letzten 30 Aufnahmen werden lokal gespeichert.</span>
+      </div>
+      <div id="history" class="strip" role="list"></div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="editor.js"></script>
+  </body>
+</html>
