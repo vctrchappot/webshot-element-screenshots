@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Menü-Testseite</title>
+<style>
+  /* Feine Streifen: scharf reine Schwarz/Weiß-Werte, unter dem Blur mittleres Grau */
+  body { margin: 0; height: 1400px; background: repeating-linear-gradient(90deg, #000 0 10px, #fff 10px 20px); }
+
+  /* Klick-Menü mit Blur-Hintergrund (zwei benachbarte fixierte Elemente, wie bei vielen UI-Bibliotheken) */
+  #open-btn { position: absolute; left: 40px; top: 200px; width: 120px; height: 40px; }
+  #backdrop { display: none; position: fixed; inset: 0; z-index: 10; background: rgba(255, 255, 255, .15); backdrop-filter: blur(10px); }
+  #menu { display: none; position: fixed; left: 350px; top: 250px; width: 300px; height: 200px; z-index: 11; background: #2563eb; }
+  #menu-btn { position: absolute; left: 100px; top: 80px; width: 100px; height: 40px; }
+
+  /* Hover-Menü, nur mit CSS */
+  #hm-wrap { position: absolute; left: 40px; top: 40px; }
+  #hm-trigger { width: 120px; height: 40px; background: #f00; }
+  #hm-menu { display: none; position: absolute; left: 0; top: 40px; width: 160px; }
+  #hm-wrap:hover #hm-menu { display: block; }
+  #hm-menu a { display: block; height: 40px; }
+  #hm1 { background: #00aa00; }
+  #hm2 { background: #008800; }
+</style>
+</head>
+<body>
+  <div id="hm-wrap">
+    <div id="hm-trigger"></div>
+    <div id="hm-menu"><a id="hm1" href="#a"></a><a id="hm2" href="#b"></a></div>
+  </div>
+
+  <button id="open-btn" type="button">Menü</button>
+  <div id="backdrop"></div>
+  <div id="menu"><button id="menu-btn" type="button">OK</button></div>
+
+<script>
+  window.clicks = 0;
+  const backdrop = document.getElementById('backdrop');
+  const menu = document.getElementById('menu');
+  const menuBtn = document.getElementById('menu-btn');
+  window.closeMenu = () => { backdrop.style.display = menu.style.display = 'none'; };
+  document.getElementById('open-btn').addEventListener('click', () => {
+    backdrop.style.display = menu.style.display = 'block';
+    menuBtn.focus();
+  });
+  backdrop.addEventListener('click', window.closeMenu);
+  menuBtn.addEventListener('click', () => { window.clicks++; });
+  // Schließt, sobald der Fokus das Menü verlässt (wie bei Radix, Headless UI usw.)
+  menu.addEventListener('focusout', (e) => { if (!menu.contains(e.relatedTarget)) window.closeMenu(); });
+</script>
+</body>
+</html>

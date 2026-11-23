@@ -32,10 +32,26 @@ als Bild aufnimmt – mit frei wählbarem Abstand (Padding) und Nachbearbeitung.
   `Enter` oder ein normaler Klick nimmt alle auf, `Rücktaste` entfernt das zuletzt gewählte (Phase 2).
 - `T` schaltet den **Timer** um (aus, 3, 5, 10 s) (Phase 2).
 - `↑` / `↓` wählt Eltern- bzw. Kind-Element, `←` / `→` Geschwister-Elemente.
+- `Tab` / `Shift+Tab` wählt die **Ebene dahinter / davor**: Liegen mehrere Elemente übereinander
+  (Menü → Blur-Hintergrund → Seiteninhalt), steht im Label z. B. „Ebene 2/3“ (v1.2).
 - `+` / `−` ändert den Abstand live in 4-px-Schritten (wird gespeichert).
 - `H` blendet das markierte Element aus (z. B. Cookie-Banner), `U` macht das rückgängig.
   Ausgeblendete Elemente werden nach der Aufnahme wiederhergestellt.
-- Klicks werden abgefangen, damit die Seite nicht reagiert (Links, Buttons).
+- Klicks und Tasten werden abgefangen, damit die Seite nicht reagiert (Links, Buttons).
+
+### Menüs, Dialoge und Hover-Zustände (v1.2)
+Der Auswahlmodus legt **keine Abdeckung** über die Seite, sondern fängt nur Klicks und Tasten ab.
+Dadurch behält die Seite ihren Zustand:
+- Ein **geöffnetes Menü** bleibt offen: dem fokussierten Element wird der Fokus nicht entzogen
+  (sonst schließen viele Menüs sofort).
+- **Hover-Menüs** bleiben offen und lassen sich direkt anwählen, da der Mauszeiger weiter auf der
+  echten Seite steht. Mausbewegungen werden nicht blockiert.
+- Das Mausrad scrollt die Seite selbst, Leer- und Eingabetaste lösen keine fokussierten Buttons aus.
+- Der Klick nach dem Aufziehen eines Bereichs wird gesondert verschluckt (kein Menü-Schließen, keine Navigation).
+
+Tipp für Menüs mit Blur-Hintergrund: Menü öffnen, `Alt+Shift+S` drücken (das Popup würde der Seite den
+Fokus nehmen), auf das Menü zeigen und mit `Tab` zur **Hintergrund-Ebene** wechseln. Alternativ einen
+**Bereich** über Menü und Umgebung aufziehen. Beides nimmt Blur und Inhalte dahinter mit auf.
 
 ### Mehrfachauswahl & Timer (Phase 2)
 - **Ein Bild:** Alle gewählten Ziele landen in einem gemeinsamen Ausschnitt (umschließendes Rechteck),
@@ -66,8 +82,12 @@ als Bild aufnimmt – mit frei wählbarem Abstand (Padding) und Nachbearbeitung.
 - **Format:** PNG, JPEG, WebP (Qualität einstellbar).
 - **Nach der Aufnahme:** Editor öffnen, direkt herunterladen oder in die Zwischenablage kopieren.
 - **Dateiname** mit Platzhaltern: `{host}`, `{title}`, `{date}`, `{time}`, `{tag}`.
-- **Fixierte Elemente ausblenden:** Sticky-Header u. ä. erscheinen nicht im Bild
-  (wichtig bei langen Elementen, die gescrollt werden müssen).
+- **Fixierte Elemente** (Sticky-Header, Chat-Buttons, Menüs, Dialoge, Blur-Flächen):
+  - **Auto** (Vorgabe): nur ausblenden, wenn das Bild aus mehreren Kacheln besteht bzw. über das Fenster
+    hinausreicht, denn sonst würden sie in jeder Kachel erscheinen. Passt der Bereich ins Fenster, ist
+    das Bild so, wie es auf dem Bildschirm aussieht – offene Menüs und Blur bleiben erhalten.
+  - **Ausblenden:** immer ausblenden.
+  - **Zeigen:** nie ausblenden.
 
 ### Editor & Verlauf
 - Jede Aufnahme wird als Rohbild (inkl. Seiteninhalt um das Element) lokal gespeichert.
@@ -183,6 +203,7 @@ In der CI laufen `lint` und `test`; `test:e2e` braucht ein lokales Chrome.
 | --- | --- | --- |
 | 1 – Grundlage | Element-Auswahl, Abstand, Gestaltung, Standard- und HD-Aufnahme, Editor, Verlauf | ✅ v1.0 |
 | 2 – Aufnahme-Modi & Qualität | Bereich aufziehen, Mehrfachauswahl (ein Bild / einzeln), Timer, Test-Suite im Repo, CI | ✅ v1.1 |
+| 2.1 – Menüs & Überlagerungen | Auswahlmodus ohne Abdeckung (Menüs/Hover bleiben offen), Ebenenwahl mit `Tab`, fixierte Elemente nur bei Bedarf ausblenden | ✅ v1.2 |
 | 3 – Anmerkungen | Pfeile, Rechtecke, Text, Hervorheben, Verpixeln/Unkenntlich machen im Editor; Rückgängig | geplant |
 | 4 – Veröffentlichung | Mehrsprachigkeit (`_locales` de/en), Datenschutzerklärung, Store-Grafiken, ZIP-Paket | geplant |
 | Später | Aufnahme in iframes, Scroll-Container innerhalb von Elementen, Zuschneiden im Editor | Ideen |

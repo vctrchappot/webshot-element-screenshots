@@ -11,6 +11,7 @@
     hover: null, // aktuell hervorgehobenes Element
     pointerEl: null, // Element direkt unter dem Mauszeiger
     downStack: [], // für ↓ nach ↑
+    layers: [], // Elemente übereinander unter dem Mauszeiger (oberstes zuerst)
     selection: [], // gewählte Ziele: { node } oder { doc: {x,y,w,h} } (aufgezogener Bereich)
     captureItems: [], // Ziele der laufenden Aufnahme
     elementLocal: null, // Position des Ziels innerhalb des Aufnahmebereichs
@@ -37,7 +38,6 @@
   const CSS = `
     :host { all: initial; }
     * { box-sizing: border-box; }
-    .shield { position: fixed; inset: 0; pointer-events: auto; cursor: crosshair; background: transparent; }
     .pad, .box, .label { position: fixed; pointer-events: none; display: none; }
     .pad { border: 1px dashed rgba(14,165,233,.95); background: rgba(14,165,233,.10); border-radius: 2px; }
     .box { outline: 2px solid #0ea5e9; outline-offset: -1px; background: rgba(14,165,233,.18); }
@@ -108,15 +108,14 @@
   function mountUI() {
     if (ui) return;
     const { host, root } = createHost('webshot-picker');
-    const shield = el('div', 'shield');
     const pad = el('div', 'pad');
     const box = el('div', 'box');
     const label = el('div', 'label');
     const hud = el('div', 'hud');
     const sels = el('div');
     const drag = el('div', 'drag');
-    root.append(shield, sels, pad, box, drag, label, hud);
-    ui = { host, root, shield, sels, pad, box, drag, label, hud };
+    root.append(sels, pad, box, drag, label, hud);
+    ui = { host, root, sels, pad, box, drag, label, hud };
     renderHud();
   }
 
@@ -155,6 +154,7 @@
         hint('Shift', n ? 'weitere' : 'mehrere'),
         hint('↑ ↓', 'Eltern/Kind'),
         hint('← →', 'Nachbarn'),
+        hint('Tab', 'Ebene'),
         padInfo,
         timer,
         hint('H', 'ausblenden'),
@@ -259,7 +259,9 @@
     if (hasPad) place(ui.pad, r.left - p.left, r.top - p.top, r.width + p.left + p.right, r.height + p.top + p.bottom);
     else ui.pad.style.display = 'none';
 
-    ui.label.replaceChildren(describe(node), el('span', 'dim', `${Math.round(r.width)} × ${Math.round(r.height)}`));
+    const at = S.layers.indexOf(node);
+    const layer = S.layers.length > 1 && at >= 0 ? ` · Ebene ${at + 1}/${S.layers.length}` : '';
+    ui.label.replaceChildren(describe(node), el('span', 'dim', `${Math.round(r.width)} × ${Math.round(r.height)}${layer}`));
     ui.label.style.display = 'block';
     const lw = ui.label.offsetWidth;
     const top = r.top - (hasPad ? p.top : 0);
@@ -279,18 +281,48 @@
     scheduleUpdate();
   }
 
-  function elementAt(x, y) {
-    if (!ui) return null;
-    ui.shield.style.pointerEvents = 'none';
-    let node = document.elementFromPoint(x, y);
-    ui.shield.style.pointerEvents = 'auto';
-    // In offene Shadow Roots hineinschauen
-    while (node?.shadowRoot && node !== ui.host) {
-      const inner = node.shadowRoot.elementFromPoint(x, y);
-      if (!inner || inner === node) break;
-      node = inner;
+  /**
+   * Alle Elemente an einem Punkt, oberstes zuerst. Vorfahren bereits gelisteter Elemente fehlen
+   * (die erreicht man mit ↑), so bleiben nur die wirklich übereinanderliegenden Ebenen übrig,
+   * z. B. Menü → Blur-Hintergrund → Seiteninhalt.
+   */
+  function layersAt(x, y) {
+    const out = [];
+    for (const raw of document.elementsFromPoint(x, y)) {
+      let node = raw;
+      // In offene Shadow Roots hineinschauen
+      while (node.shadowRoot) {
+        const inner = node.shadowRoot.elementsFromPoint(x, y)[0];
+        if (!inner || inner === node) break;
+        node = inner;
+      }
+      if (node === ui?.host || out.some((k) => node.contains(k))) continue;
+      out.push(node);
+      if (out.length >= 30) break;
     }
-    return node === ui.host ? null : node;
+    return out;
+  }
+
+  function elementAt(x, y) {
+    return layersAt(x, y)[0] ?? null;
+  }
+
+  // Fadenkreuz über die ganze Seite, ohne das DOM der Seite zu verändern und unabhängig von deren CSP.
+  let cursorSheet = null;
+  function setCursor(on) {
+    try {
+      if (on) {
+        if (!cursorSheet) {
+          cursorSheet = new CSSStyleSheet();
+          cursorSheet.replaceSync('*, *::before, *::after { cursor: crosshair !important; }');
+        }
+        if (!document.adoptedStyleSheets.includes(cursorSheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, cursorSheet];
+      } else if (cursorSheet) {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== cursorSheet);
+      }
+    } catch {
+      /* Cursor ist nur Komfort */
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -299,8 +331,9 @@
 
   const BLOCKED = ['dblclick', 'auxclick', 'contextmenu', 'touchstart', 'touchend'];
   // Pointer-Ereignisse nur abschirmen, nicht abbrechen: ein abgebrochenes pointerdown würde
-  // mousemove/mouseup während des Ziehens unterdrücken.
-  const SHIELDED = ['pointerdown', 'pointerup', 'pointermove'];
+  // mousemove/mouseup während des Ziehens unterdrücken. Bewegungen (mouse/pointer move, over, enter)
+  // bleiben bewusst unberührt, damit Hover-Menüs der Seite offen bleiben.
+  const SHIELDED = ['pointerdown', 'pointerup'];
   const shield = (e) => e.stopImmediatePropagation();
   const DRAG_THRESHOLD = 5;
 
@@ -324,6 +357,21 @@
     S.drag = { x: e.clientX + scrollX, y: e.clientY + scrollY, sx: e.clientX, sy: e.clientY, active: false };
   }
 
+  /**
+   * Nach dem Aufziehen schickt der Browser noch ein Klick-Ereignis an die Seite. Wir entfernen unsere
+   * Abfänger aber sofort, deshalb dieses eine Ereignis gesondert schlucken (sonst würde z. B. ein
+   * Menü schließen oder ein Link navigieren).
+   */
+  function swallowNextClick() {
+    let timer = 0;
+    const handler = (ev) => {
+      clearTimeout(timer);
+      block(ev);
+    };
+    window.addEventListener('click', handler, { capture: true, once: true });
+    timer = setTimeout(() => window.removeEventListener('click', handler, true), 400);
+  }
+
   function onUp(e) {
     block(e);
     if (!S.drag) return;
@@ -333,6 +381,7 @@
     S.drag = null;
     if (!wasDrag) return; // normaler Klick → onClick
     S.suppressClick = true;
+    swallowNextClick();
     scheduleUpdate();
     if (r.w < 2 || r.h < 2) return;
     const item = { doc: r };
@@ -346,7 +395,8 @@
       if (!S.drag.active && Math.hypot(e.clientX - S.drag.sx, e.clientY - S.drag.sy) > DRAG_THRESHOLD) S.drag.active = true;
       if (S.drag.active) return scheduleUpdate();
     }
-    const node = elementAt(e.clientX, e.clientY);
+    S.layers = layersAt(e.clientX, e.clientY);
+    const node = S.layers[0];
     if (node && node !== S.pointerEl) {
       S.pointerEl = node;
       setHover(node);
@@ -395,25 +445,6 @@
     }
   }
 
-  function scrollableAncestor(node) {
-    for (let n = node; n && n !== document.documentElement && n !== document.body; n = n.parentElement) {
-      const cs = getComputedStyle(n);
-      const canY = /(auto|scroll|overlay)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1;
-      const canX = /(auto|scroll|overlay)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1;
-      if (canY || canX) return n;
-    }
-    return document.scrollingElement || document.documentElement;
-  }
-
-  function onWheel(e) {
-    // Das Schutz-Overlay fängt das Rad ab → an den passenden Scroll-Container weiterreichen.
-    block(e);
-    const factor = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
-    const target = scrollableAncestor(elementAt(e.clientX, e.clientY));
-    target.scrollBy({ left: e.deltaX * factor, top: e.deltaY * factor, behavior: 'instant' });
-    scheduleUpdate();
-  }
-
   async function changePadding(delta) {
     const p = S.settings.padding;
     for (const k of ['top', 'right', 'bottom', 'left']) p[k] = Math.max(0, Math.min(512, (p[k] || 0) + delta));
@@ -450,6 +481,18 @@
         renderHud();
         scheduleUpdate();
         break;
+      case 'Tab': {
+        // Tab → eine Ebene dahinter, Shift+Tab → davor
+        if (S.mouse.x < 0) break;
+        S.layers = layersAt(S.mouse.x, S.mouse.y);
+        if (S.layers.length < 2) break;
+        let i = S.layers.indexOf(S.hover);
+        if (i < 0) i = S.layers.findIndex((l) => S.hover && (l.contains(S.hover) || S.hover.contains(l)));
+        if (i < 0) i = 0;
+        const next = Math.min(S.layers.length - 1, Math.max(0, i + (e.shiftKey ? -1 : 1)));
+        setHover(S.layers[next]);
+        break;
+      }
       case 't':
       case 'T':
         cycleDelay();
@@ -512,7 +555,9 @@
   }
 
   function blockKeyUp(e) {
-    if (S.active && !e.ctrlKey && !e.metaKey && !e.altKey) e.stopImmediatePropagation();
+    if (!S.active || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+    e.stopImmediatePropagation();
   }
 
   function addListeners() {
@@ -521,7 +566,6 @@
     window.addEventListener('mousedown', onDown, opts);
     window.addEventListener('mouseup', onUp, opts);
     window.addEventListener('click', onClick, opts);
-    window.addEventListener('wheel', onWheel, opts);
     window.addEventListener('keydown', onKey, opts);
     window.addEventListener('keyup', blockKeyUp, opts);
     window.addEventListener('keypress', blockKeyUp, opts);
@@ -537,7 +581,6 @@
     window.removeEventListener('mousedown', onDown, opts);
     window.removeEventListener('mouseup', onUp, opts);
     window.removeEventListener('click', onClick, opts);
-    window.removeEventListener('wheel', onWheel, opts);
     window.removeEventListener('keydown', onKey, opts);
     window.removeEventListener('keyup', blockKeyUp, opts);
     window.removeEventListener('keypress', blockKeyUp, opts);
@@ -562,13 +605,14 @@
     S.downStack = [];
     mountUI();
     addListeners();
-    document.activeElement?.blur?.();
+    setCursor(true);
     if (S.mouse.x >= 0) setHover(elementAt(S.mouse.x, S.mouse.y));
   }
 
   function stop() {
     S.active = false;
     removeListeners();
+    setCursor(false);
     unmountUI();
   }
 
@@ -654,13 +698,17 @@
     }
   }
 
+  function restoreAutoHidden() {
+    for (const s of S.autoHidden.splice(0).reverse()) restoreStyle(s.node, 'visibility', s.value, s.prio);
+  }
+
   function labelFor(items) {
     if (items.length > 1) return `${items.length}-ziele`;
     return items[0].node ? describe(items[0].node) : 'bereich';
   }
 
   /** index = null → alle gewählten Ziele als ein Bild, sonst nur das Ziel mit diesem Index. */
-  function prepare({ margin, hideFixed, index = null }) {
+  function prepare({ margin, hideFixed = 'auto', index = null }) {
     const items = index == null ? S.selection : [S.selection[index]].filter(Boolean);
     if (!items.length || items.some((it) => it.node && !it.node.isConnected)) {
       return { ok: false, error: 'Das gewählte Element existiert nicht mehr.' };
@@ -672,7 +720,6 @@
       S.savedScroll = { x: scrollX, y: scrollY };
       overrideStyle(document.documentElement, 'scroll-behavior', 'auto');
       if (document.body) overrideStyle(document.body, 'scroll-behavior', 'auto');
-      if (hideFixed) hideFixedElements(S.selection.filter((it) => it.node).map((it) => it.node));
     }
 
     const r = unionClientRect(items);
@@ -691,6 +738,15 @@
     const y1 = Math.max(ey + r.height, Math.min(docH, ey + r.height + margin.bottom));
 
     S.elementLocal = { x: ex - x0, y: ey - y0, w: r.width, h: r.height };
+
+    // Fixierte/klebende Elemente erscheinen sonst in jeder Kachel. Nur dann ausblenden, wenn der Bereich
+    // über das Fenster hinausreicht – ansonsten bleibt alles so, wie es auf dem Bildschirm zu sehen ist
+    // (offene Menüs, Dialoge, Blur-Flächen).
+    const needsStitching = x1 - x0 > se.clientWidth + 0.5 || y1 - y0 > se.clientHeight + 0.5;
+    restoreAutoHidden();
+    if (hideFixed === 'all' || (hideFixed === 'auto' && needsStitching)) {
+      hideFixedElements(S.selection.filter((it) => it.node).map((it) => it.node));
+    }
     return {
       ok: true,
       metrics: {

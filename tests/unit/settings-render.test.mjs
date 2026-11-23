@@ -23,6 +23,13 @@ test('merge verwirft Werte mit falschem Typ, erlaubt aber Zahl oder "auto" für 
   assert.equal(merge(DEFAULTS, { multi: 'separate' }).multi, 'separate');
 });
 
+test('hideFixed: Vorgabe auto, gültige Werte bleiben, alter Wahrheitswert wird verworfen', () => {
+  assert.equal(DEFAULTS.hideFixed, 'auto');
+  assert.equal(merge(DEFAULTS, { hideFixed: 'all' }).hideFixed, 'all');
+  assert.equal(merge(DEFAULTS, { hideFixed: 'none' }).hideFixed, 'none');
+  assert.equal(merge(DEFAULTS, { hideFixed: true }).hideFixed, 'auto');
+});
+
 test('outputScale: auto = Pixeldichte der Aufnahme', () => {
   assert.equal(outputScale(meta, settings({ scale: 'auto' })), 2);
   assert.equal(outputScale(meta, settings({ scale: 3 })), 3);

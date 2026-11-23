@@ -27,7 +27,8 @@ export const DEFAULTS = Object.freeze({
   afterCapture: 'editor',
   /** 'standard' | 'hd' */
   engine: 'standard',
-  hideFixed: true,
+  /** Fixierte/klebende Elemente: 'auto' = nur bei zusammengesetzten Bildern ausblenden, 'all' = immer, 'none' = nie */
+  hideFixed: 'auto',
   /** Verzögerung vor der Aufnahme in Sekunden (für Hover-Zustände) */
   delay: 0,
   /** Mehrere Ziele: 'union' = ein gemeinsames Bild, 'separate' = ein Bild pro Ziel */
