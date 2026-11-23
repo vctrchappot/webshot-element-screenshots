@@ -3,6 +3,9 @@ import { mountControls } from '../lib/controls.js';
 import { render, exportBlob, hasMissingArea } from '../lib/render.js';
 import { getCapture, listCaptures, deleteCapture, updateCapture } from '../lib/db.js';
 import { buildFilename, formatBytes } from '../lib/util.js';
+import { hydrateIcons, icon } from '../lib/icons.js';
+
+hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
 
@@ -62,7 +65,7 @@ async function load() {
   markActive(id);
 
   const note = params.get('note');
-  $('note').textContent = note || '';
+  $('note-text').textContent = note || '';
   $('note').hidden = !note;
 
   renderSource(record);
@@ -85,7 +88,10 @@ function renderSource(r) {
   a.rel = 'noopener';
   a.textContent = r.title || host;
   a.title = r.url;
-  src.append(a, ` · ${host}`);
+  const hostEl = document.createElement('span');
+  hostEl.className = 'host';
+  hostEl.textContent = ` · ${host}`;
+  src.append(a, hostEl);
   document.title = `WebShot – ${r.title || host}`;
 }
 
@@ -297,14 +303,16 @@ function renderHistory(list, activeId) {
       meta.className = 'meta';
       const b = document.createElement('b');
       b.textContent = host || r.title || 'Aufnahme';
-      meta.append(b, `${r.tag || 'Element'} · ${relTime(r.createdAt)}`);
+      const sub = document.createElement('span');
+      sub.textContent = `${r.tag || 'Element'} · ${relTime(r.createdAt)}`;
+      meta.append(b, sub);
 
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'del';
       del.title = 'Aus dem Verlauf löschen';
       del.setAttribute('aria-label', 'Aus dem Verlauf löschen');
-      del.textContent = '×';
+      del.append(icon('x', 13));
       del.addEventListener('click', async (e) => {
         e.stopPropagation();
         await deleteCapture(r.id);

@@ -586,12 +586,50 @@ try {
   }
 
   if (run('UI')) {
+    // Bildschirmfotos der Oberfläche (hell/dunkel) zur Sichtkontrolle: Ausgabeordner siehe letzte Zeile.
     await setSettings({});
-    await ctl.setViewport({ width: 360, height: 760 });
-    await ctl.reload();
-    await wait(300);
-    await ctl.evaluate(() => document.querySelector('.settings').scrollTo(0, 99999));
-    await ctl.screenshot({ path: path.join(outDir, 'popup.png') });
+    await ctl.setViewport({ width: 380, height: 700 });
+    await ctl.bringToFront();
+    for (const scheme of ['light', 'dark']) {
+      await ctl.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
+      for (const tab of ['padding', 'style', 'export', 'capture']) {
+        await ctl.evaluate((t) => localStorage.setItem('webshot.tab.popup', t), tab);
+        await ctl.reload();
+        await wait(300);
+        await ctl.evaluate(() => {
+          document.getElementById('pick').disabled = false;
+          document.getElementById('error').hidden = true;
+          document.body.classList.remove('has-error');
+        });
+        await ctl.screenshot({ path: path.join(outDir, `popup-${tab}-${scheme}.png`) });
+      }
+    }
+    await ctl.evaluate(() => localStorage.setItem('webshot.tab.popup', 'padding'));
+
+    // Editor mit einer gestalteten Aufnahme
+    await page.evaluate(() => window.scrollTo(0, 0));
+    ed = await captureSelector('#box', {
+      padding: { top: 24, right: 24, bottom: 24, left: 24 },
+      fill: 'color',
+      fillColor: '#ffffff',
+      radius: 14,
+      frame: { enabled: true, margin: 56, background: 'sky', color: '#f1f5f9' },
+      shadow: { enabled: true, blur: 40, offsetY: 16, opacity: 0.35 },
+    });
+    await ed.setViewport({ width: 1360, height: 860 });
+    for (const scheme of ['light', 'dark']) {
+      await ed.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
+      await wait(300);
+      await ed.screenshot({ path: path.join(outDir, `editor-${scheme}.png`) });
+    }
+    await ed.evaluate(() => localStorage.setItem('webshot.tab.editor', 'style'));
+    await ed.reload();
+    await wait(600);
+    await ed.screenshot({ path: path.join(outDir, 'editor-style-dark.png') });
+    await ed.evaluate(() => localStorage.setItem('webshot.tab.editor', 'padding'));
+    await ed.close();
+
+    // Auswahlmodus: Hilfeleiste, Mehrfachauswahl, Bereich
     await startPicker();
     await page.keyboard.down('Shift');
     await page.mouse.click(200, 200);
@@ -603,7 +641,25 @@ try {
     await page.screenshot({ path: path.join(outDir, 'picker.png') });
     await page.keyboard.press('Escape'); // bricht nur das Aufziehen ab
     await page.mouse.up();
+    await page.mouse.move(150, 420);
+    await page.keyboard.press('?');
+    await wait(150);
+    await page.screenshot({ path: path.join(outDir, 'picker-help.png') });
     await page.keyboard.press('Escape'); // beendet den Auswahlmodus
+
+    // Countdown und Hinweis
+    await startPicker({ delay: 5 });
+    await page.mouse.click(200, 200);
+    await wait(1600);
+    await page.screenshot({ path: path.join(outDir, 'countdown.png') });
+    await page.keyboard.press('Escape');
+    await wait(300);
+    const t0 = Date.now() - 1000;
+    await setSettings({ afterCapture: 'download', padding: ZERO, fill: 'page', delay: 0 });
+    await send({ type: 'webshot:capture-selector', selector: '#box' });
+    for (let i = 0; i < 40 && !(await shadowText('webshot-toast', '.toast')); i++) await wait(100);
+    await page.screenshot({ path: path.join(outDir, 'toast.png') });
+    await removeDownloads(await downloadsSince(t0));
   }
 } catch (e) {
   console.error('FEHLER', e);

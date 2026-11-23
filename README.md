@@ -5,6 +5,11 @@
 Chrome-Erweiterung für Screenshots einzelner HTML-Elemente – mit einstellbarem Abstand (Padding),
 Füllung, abgerundeten Ecken, Rahmen, Hintergrund, Schatten, HD-Auflösung und Editor mit Verlauf.
 
+<p align="center">
+  <img src="docs/screenshots/popup.png" width="300" alt="Popup mit Abstands-Einstellungen">
+  <img src="docs/screenshots/editor.png" width="560" alt="Editor im Dunkelmodus">
+</p>
+
 Das vollständige Konzept steht in [docs/KONZEPT.md](docs/KONZEPT.md).
 
 ## Installation (Entwicklermodus)
@@ -52,6 +57,12 @@ Es gibt keinen Build-Schritt. Nach Codeänderungen auf der Erweiterungskarte auf
   die Berechtigung wird erst beim Einschalten angefragt).
 
 Elemente, die größer als das Browserfenster sind, werden automatisch gescrollt und zusammengesetzt.
+
+### Oberfläche
+
+Ruhig und reduziert, hell und dunkel nach Systemeinstellung. Das Popup und der Editor teilen sich dieselben
+Einstellungen in vier Tabs: **Abstand** (mit Box-Modell-Diagramm), **Stil**, **Export** und **Aufnahme**.
+Im Auswahlmodus zeigt `?` die vollständige Tastenübersicht.
 
 ### Menüs, Dialoge und Hover-Zustände
 

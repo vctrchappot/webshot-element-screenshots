@@ -1,13 +1,11 @@
-// Einstellungs-Formular, geteilt von Popup und Editor.
+// Einstellungs-Oberfläche, geteilt von Popup und Editor.
+// Vier Tabs (Abstand · Stil · Export · Aufnahme); „Aufnahme“ gibt es nur im Popup.
 
 import { GRADIENTS } from './settings.js';
+import { icon } from './icons.js';
 
-const SIDES = [
-  ['top', 'Oben'],
-  ['right', 'Rechts'],
-  ['bottom', 'Unten'],
-  ['left', 'Links'],
-];
+const SIDES = ['top', 'right', 'bottom', 'left'];
+const SIDE_LABEL = { top: 'Oben', right: 'Rechts', bottom: 'Unten', left: 'Links' };
 
 function get(obj, path) {
   return path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
@@ -16,8 +14,7 @@ function get(obj, path) {
 function set(obj, path, value) {
   const keys = path.split('.');
   const last = keys.pop();
-  const target = keys.reduce((o, k) => o[k], obj);
-  target[last] = value;
+  keys.reduce((o, k) => o[k], obj)[last] = value;
 }
 
 function h(tag, attrs = {}, ...children) {
@@ -33,16 +30,22 @@ function h(tag, attrs = {}, ...children) {
   return n;
 }
 
-const ICON_LINK =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
-const ICON_UNLINK =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/></svg>';
-
-function svg(markup) {
-  const t = document.createElement('template');
-  t.innerHTML = markup;
-  return t.content.firstChild;
-}
+const storage = {
+  get: (k) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set: (k, v) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* nur Komfort */
+    }
+  },
+};
 
 /**
  * @param {HTMLElement} root
@@ -54,23 +57,23 @@ export function mountControls(root, settings, { context = 'popup', onChange = ()
   const conditions = [];
   let current = settings;
 
-  const changed = (path) => {
-    refresh();
-    onChange(current, path);
-  };
   const refresh = () => {
     for (const s of syncers) s(current);
     for (const [node, pred] of conditions) node.hidden = !pred(current);
+  };
+  const changed = (path) => {
+    refresh();
+    onChange(current, path);
   };
   const when = (pred, node) => {
     conditions.push([node, pred]);
     return node;
   };
 
-  // --- Bausteine -----------------------------------------------------------
+  // --- Bausteine -----------------------------------------------------------------
 
-  const section = (title, ...children) =>
-    h('section', { class: 'ws-section' }, h('h3', { class: 'ws-section-title', text: title }), ...children);
+  const group = (title, ...children) =>
+    h('section', { class: 'ws-group' }, title ? h('h3', { class: 'ws-group-title', text: title }) : null, ...children);
 
   const row = (label, ...controls) =>
     h('div', { class: 'ws-row' }, h('span', { class: 'ws-label', text: label }), h('div', { class: 'ws-control' }, ...controls));
@@ -90,19 +93,24 @@ export function mountControls(root, settings, { context = 'popup', onChange = ()
     syncers.push((s) => {
       const v = toView(get(s, path));
       input.value = String(v);
+      input.style.setProperty('--fill', `${Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100))}%`);
       if (document.activeElement !== num) num.value = String(Math.round(v * 100) / 100);
     });
     return h('div', { class: 'ws-range-wrap' }, input, h('label', { class: 'ws-num-wrap' }, num, h('span', { class: 'ws-unit', text: unit })));
   };
 
-  const color = (path, label) => {
+  const color = (path, label, { showHex = true } = {}) => {
     const input = h('input', { type: 'color', class: 'ws-color', 'aria-label': label || path, title: label || 'Farbe wählen' });
+    const hex = h('span', { class: 'ws-hex' });
     input.addEventListener('input', () => {
       set(current, path, input.value);
       changed(path);
     });
-    syncers.push((s) => (input.value = get(s, path)));
-    return input;
+    syncers.push((s) => {
+      input.value = get(s, path);
+      hex.textContent = String(get(s, path)).replace('#', '');
+    });
+    return h('span', { class: 'ws-color-field' }, input, showHex ? hex : null);
   };
 
   const toggle = (label, { getValue, setValue, hint }) => {
@@ -124,13 +132,12 @@ export function mountControls(root, settings, { context = 'popup', onChange = ()
   const boolToggle = (path, label, hint) =>
     toggle(label, { getValue: (s) => get(s, path), setValue: (v) => set(current, path, v), hint });
 
-  const segmented = (path, options, { onPick } = {}) => {
+  const segmented = (path, options) => {
     const wrap = h('div', { class: 'ws-seg', role: 'radiogroup' });
     const buttons = options.map(([value, label, title]) => {
       const b = h('button', { type: 'button', role: 'radio', class: 'ws-seg-btn', text: label, title });
       b.addEventListener('click', () => {
         set(current, path, value);
-        onPick?.(value);
         changed(path);
       });
       wrap.append(b);
@@ -157,42 +164,49 @@ export function mountControls(root, settings, { context = 'popup', onChange = ()
     return input;
   };
 
-  // --- Abstand ---------------------------------------------------------------
+  // --- Tab „Abstand“ --------------------------------------------------------------
 
   const setAllPadding = (v) => {
-    for (const [k] of SIDES) current.padding[k] = v;
+    for (const k of SIDES) current.padding[k] = v;
   };
 
-  const linkBtn = h('button', { type: 'button', class: 'ws-icon-btn', title: 'Seiten verknüpfen / einzeln einstellen' });
+  // Box-Modell: gestrichelt = Abstand, weiß = Element. Die Ränder wachsen mit den Werten mit.
+  const box = h('div', { class: 'ws-bm-box' });
+  const el = h('div', { class: 'ws-bm-el' });
+  const linkBtn = h('button', { type: 'button', class: 'icon-btn ws-bm-link', title: 'Alle Seiten verknüpfen' });
   linkBtn.addEventListener('click', () => {
     current.paddingLinked = !current.paddingLinked;
     if (current.paddingLinked) setAllPadding(current.padding.top);
     changed('paddingLinked');
   });
-  syncers.push((s) => {
-    linkBtn.replaceChildren(svg(s.paddingLinked ? ICON_LINK : ICON_UNLINK));
-    linkBtn.classList.toggle('active', s.paddingLinked);
-    linkBtn.setAttribute('aria-pressed', String(s.paddingLinked));
-  });
+  el.append(linkBtn);
+  box.append(el);
 
-  // Bei verknüpften Seiten wirkt der Regler auf alle vier Seiten.
-  const linkedRange = range('padding.top', { min: 0, max: 200, after: () => setAllPadding(current.padding.top) });
-
-  const sidesGrid = h(
-    'div',
-    { class: 'ws-sides' },
-    SIDES.map(([k, label]) => {
-      const num = h('input', { type: 'number', min: 0, step: 1, class: 'ws-num', 'aria-label': `Abstand ${label}` });
-      num.addEventListener('input', () => {
-        const v = Number(num.value);
-        if (num.value === '' || !Number.isFinite(v)) return;
-        current.padding[k] = Math.max(0, v);
+  const sideInputs = Object.fromEntries(
+    SIDES.map((k) => {
+      const input = h('input', { type: 'number', min: 0, step: 1, class: `ws-bm-in ws-bm-${k}`, 'aria-label': `Abstand ${SIDE_LABEL[k]}`, title: SIDE_LABEL[k] });
+      input.addEventListener('input', () => {
+        const v = Number(input.value);
+        if (input.value === '' || !Number.isFinite(v)) return;
+        if (current.paddingLinked) setAllPadding(Math.max(0, v));
+        else current.padding[k] = Math.max(0, v);
         changed('padding');
       });
-      syncers.push((s) => document.activeElement !== num && (num.value = String(s.padding[k])));
-      return h('label', { class: 'ws-side' }, h('span', { text: label }), h('span', { class: 'ws-num-wrap' }, num, h('span', { class: 'ws-unit', text: 'px' })));
+      return [k, input];
     }),
   );
+  syncers.push((s) => {
+    for (const k of SIDES) if (document.activeElement !== sideInputs[k]) sideInputs[k].value = String(s.padding[k]);
+    const scale = (v) => Math.round(Math.min(24, 3 + v * 0.35));
+    box.style.padding = `${scale(s.padding.top)}px ${scale(s.padding.right)}px ${scale(s.padding.bottom)}px ${scale(s.padding.left)}px`;
+    linkBtn.replaceChildren(icon(s.paddingLinked ? 'link' : 'unlink', 14));
+    linkBtn.classList.toggle('active', s.paddingLinked);
+    linkBtn.setAttribute('aria-pressed', String(s.paddingLinked));
+    linkBtn.title = s.paddingLinked ? 'Seiten sind verknüpft – klicken zum Lösen' : 'Seiten einzeln – klicken zum Verknüpfen';
+  });
+  const boxModel = h('div', { class: 'ws-bm' }, sideInputs.top, sideInputs.left, box, sideInputs.right, sideInputs.bottom);
+
+  const allSides = range('padding.top', { min: 0, max: 200, after: () => setAllPadding(current.padding.top) });
 
   const presets = h(
     'div',
@@ -211,48 +225,32 @@ export function mountControls(root, settings, { context = 'popup', onChange = ()
     }),
   );
 
-  const paddingSection = h(
-    'section',
-    { class: 'ws-section' },
-    h('div', { class: 'ws-section-head' }, h('h3', { class: 'ws-section-title', text: 'Abstand' }), linkBtn),
-    when((s) => s.paddingLinked, linkedRange),
-    when((s) => !s.paddingLinked, sidesGrid),
-    presets,
-    row(
+  const fillHint = h('span', { class: 'ws-muted' });
+  syncers.push((s) => {
+    fillHint.textContent = s.fill === 'page' ? 'am Seitenrand' : 'Farbe des Abstands';
+  });
+
+  const panelPadding = [
+    group(null, boxModel, row('Alle Seiten', allSides), presets),
+    group(
       'Füllung',
       segmented('fill', [
         ['page', 'Seite', 'Echten Seiteninhalt rund um das Element aufnehmen'],
         ['color', 'Farbe', 'Abstand mit einer Farbe füllen'],
         ['transparent', 'Transparent', 'Abstand durchsichtig lassen'],
       ]),
+      when((s) => s.fill !== 'transparent', row('Farbe', color('fillColor', 'Füllfarbe'), fillHint)),
     ),
-    when(
-      (s) => s.fill !== 'transparent',
-      row('', h('span', { class: 'ws-inline' }, color('fillColor', 'Füllfarbe'), h('small', { class: 'ws-muted', text: '' }))),
-    ),
-  );
-  const fillHint = paddingSection.querySelector('.ws-inline small');
-  syncers.push((s) => {
-    fillHint.textContent = s.fill === 'page' ? 'Farbe, falls der Seitenrand erreicht wird' : 'Füllfarbe des Abstands';
-  });
+  ];
 
-  // --- Form ------------------------------------------------------------------
-
-  const shapeSection = section(
-    'Form',
-    row('Ecken', range('radius', { min: 0, max: 64 })),
-    row('Rahmen', range('border.width', { min: 0, max: 16 }), color('border.color', 'Rahmenfarbe')),
-  );
-
-  // --- Hintergrund & Schatten -----------------------------------------------
+  // --- Tab „Stil“ ------------------------------------------------------------------
 
   const swatches = h('div', { class: 'ws-swatches', role: 'radiogroup', 'aria-label': 'Hintergrund' });
-  const swatchItems = [
+  const swatchButtons = [
     ['transparent', 'Transparent', 'ws-swatch-transparent'],
-    ['color', 'Eigene Farbe', 'ws-swatch-color'],
+    ['color', 'Eigene Farbe', ''],
     ...Object.entries(GRADIENTS).map(([name, [a, b]]) => [name, `Verlauf ${name}`, '', `linear-gradient(135deg, ${a}, ${b})`]),
-  ];
-  const swatchButtons = swatchItems.map(([value, title, cls, bg]) => {
+  ].map(([value, title, cls, bg]) => {
     const b = h('button', { type: 'button', role: 'radio', class: `ws-swatch ${cls}`, title, 'aria-label': title });
     if (bg) b.style.background = bg;
     b.addEventListener('click', () => {
@@ -271,137 +269,172 @@ export function mountControls(root, settings, { context = 'popup', onChange = ()
     }
   });
 
-  const frameSection = section(
-    'Hintergrund & Schatten',
-    boolToggle('frame.enabled', 'Hintergrund-Rand', 'Fläche rund um die Aufnahme'),
-    when(
-      (s) => s.frame.enabled,
-      h(
-        'div',
-        { class: 'ws-group' },
-        row('Rand', range('frame.margin', { min: 0, max: 200 })),
-        row('Fläche', swatches),
-        when((s) => s.frame.background === 'color', row('', color('frame.color', 'Hintergrundfarbe'))),
-        boolToggle('shadow.enabled', 'Schatten'),
-        when(
-          (s) => s.shadow.enabled,
-          h(
-            'div',
-            { class: 'ws-group' },
-            row('Weichheit', range('shadow.blur', { min: 0, max: 120 })),
-            row('Versatz', range('shadow.offsetY', { min: -40, max: 80 })),
-            row(
-              'Deckkraft',
-              range('shadow.opacity', {
-                min: 0,
-                max: 100,
-                unit: '%',
-                toView: (v) => Math.round(v * 100),
-                fromView: (v) => Math.min(100, v) / 100,
-              }),
+  const panelStyle = [
+    group('Form', row('Ecken', range('radius', { min: 0, max: 64 })), row('Rahmen', range('border.width', { min: 0, max: 16 }), color('border.color', 'Rahmenfarbe', { showHex: false }))),
+    group(
+      'Hintergrund',
+      boolToggle('frame.enabled', 'Rand mit Hintergrund', 'Fläche rund um die Aufnahme, ideal für Präsentationen'),
+      when(
+        (s) => s.frame.enabled,
+        h(
+          'div',
+          { class: 'ws-sub' },
+          row('Rand', range('frame.margin', { min: 0, max: 200 })),
+          row('Fläche', swatches),
+          when((s) => s.frame.background === 'color', row('Farbe', color('frame.color', 'Hintergrundfarbe'))),
+          boolToggle('shadow.enabled', 'Schatten'),
+          when(
+            (s) => s.shadow.enabled,
+            h(
+              'div',
+              { class: 'ws-sub' },
+              row('Weichheit', range('shadow.blur', { min: 0, max: 120 })),
+              row('Versatz', range('shadow.offsetY', { min: -40, max: 80 })),
+              row(
+                'Deckkraft',
+                range('shadow.opacity', { min: 0, max: 100, unit: '%', toView: (v) => Math.round(v * 100), fromView: (v) => Math.min(100, v) / 100 }),
+              ),
             ),
           ),
         ),
       ),
     ),
-  );
+  ];
 
-  // --- Export ------------------------------------------------------------------
+  // --- Tab „Export“ ----------------------------------------------------------------
 
-  const exportSection = section(
-    'Export',
-    row(
-      'Skalierung',
-      segmented('scale', [
-        ['auto', 'Auto', 'Pixeldichte des Bildschirms'],
-        [1, '1×'],
-        [2, '2×'],
-        [3, '3×'],
-        [4, '4×'],
-      ]),
-    ),
-    row(
-      'Format',
-      segmented('format', [
-        ['png', 'PNG'],
-        ['jpeg', 'JPEG'],
-        ['webp', 'WebP'],
-      ]),
-    ),
-    when(
-      (s) => s.format !== 'png',
+  const panelExport = [
+    group(
+      null,
       row(
-        'Qualität',
-        range('quality', {
-          min: 40,
-          max: 100,
-          unit: '%',
-          toView: (v) => Math.round(v * 100),
-          fromView: (v) => Math.min(100, v) / 100,
-        }),
+        'Skalierung',
+        segmented('scale', [
+          ['auto', 'Auto', 'Pixeldichte des Bildschirms'],
+          [1, '1×'],
+          [2, '2×'],
+          [3, '3×'],
+          [4, '4×'],
+        ]),
+      ),
+      row(
+        'Format',
+        segmented('format', [
+          ['png', 'PNG'],
+          ['jpeg', 'JPEG'],
+          ['webp', 'WebP'],
+        ]),
+      ),
+      when(
+        (s) => s.format !== 'png',
+        row('Qualität', range('quality', { min: 40, max: 100, unit: '%', toView: (v) => Math.round(v * 100), fromView: (v) => Math.min(100, v) / 100 })),
       ),
     ),
-    row('Dateiname', text('filename', 'webshot-{host}-{date}-{time}')),
-    h('p', { class: 'ws-help', text: 'Platzhalter: {host} {title} {tag} {date} {time}' }),
-    boolToggle('saveAs', 'Speicherort jedes Mal wählen'),
-  );
+    group('Datei', row('Name', text('filename', 'webshot-{host}-{date}-{time}')), h('p', { class: 'ws-help', text: 'Platzhalter: {host} {title} {tag} {date} {time}' }), boolToggle('saveAs', 'Speicherort jedes Mal wählen')),
+  ];
 
-  // --- Aufnahme (nur Popup) ---------------------------------------------------
+  // --- Tab „Aufnahme“ (nur Popup) -------------------------------------------------------
 
-  const captureSection =
-    context === 'popup'
-      ? section(
-          'Aufnahme',
-          row(
-            'Danach',
-            segmented('afterCapture', [
-              ['editor', 'Editor', 'Im Editor öffnen und nachbearbeiten'],
-              ['download', 'Speichern', 'Direkt herunterladen'],
-              ['clipboard', 'Kopieren', 'In die Zwischenablage kopieren'],
-            ]),
-          ),
-          row(
-            'Mehrere',
-            segmented('multi', [
-              ['union', 'Ein Bild', 'Alle gewählten Ziele in einem gemeinsamen Ausschnitt'],
-              ['separate', 'Einzeln', 'Ein eigenes Bild pro gewähltem Ziel'],
-            ]),
-          ),
-          row(
-            'Timer',
-            segmented('delay', [
-              [0, 'Aus'],
-              [3, '3 s'],
-              [5, '5 s'],
-              [10, '10 s'],
-            ]),
-          ),
-          h('p', { class: 'ws-help', text: 'Zeit, um z. B. ein Menü per Hover zu öffnen.' }),
-          row(
-            'Fixierte',
-            segmented('hideFixed', [
-              ['auto', 'Auto', 'Nur bei langen, zusammengesetzten Bildern ausblenden – offene Menüs und Dialoge bleiben sichtbar'],
-              ['all', 'Ausblenden', 'Immer ausblenden (Sticky-Header, Chat-Buttons, Menüs …)'],
-              ['none', 'Zeigen', 'Nie ausblenden'],
-            ]),
-          ),
-          h('p', { class: 'ws-help', text: 'Sticky-Header, Menüs, Dialoge. Auto blendet sie nur bei langen Elementen aus.' }),
-          toggle('HD-Modus', {
-            hint: 'Echte 2×–4×-Auflösung, große Elemente ohne Scrollen',
-            getValue: (s) => s.engine === 'hd',
-            setValue: async (on) => {
-              if (on) {
-                const granted = await chrome.permissions.request({ permissions: ['debugger'] });
-                if (!granted) return false;
-              }
-              current.engine = on ? 'hd' : 'standard';
-              return true;
-            },
-          }),
-        )
-      : null;
+  const panelCapture = [
+    group(
+      null,
+      row(
+        'Danach',
+        segmented('afterCapture', [
+          ['editor', 'Editor', 'Im Editor öffnen und nachbearbeiten'],
+          ['download', 'Speichern', 'Direkt herunterladen'],
+          ['clipboard', 'Kopieren', 'In die Zwischenablage kopieren'],
+        ]),
+      ),
+      row(
+        'Mehrere',
+        segmented('multi', [
+          ['union', 'Ein Bild', 'Alle gewählten Ziele in einem gemeinsamen Ausschnitt'],
+          ['separate', 'Einzeln', 'Ein eigenes Bild pro gewähltem Ziel'],
+        ]),
+      ),
+      row(
+        'Timer',
+        segmented('delay', [
+          [0, 'Aus'],
+          [3, '3 s'],
+          [5, '5 s'],
+          [10, '10 s'],
+        ]),
+      ),
+      h('p', { class: 'ws-help', text: 'Zeit, um z. B. ein Menü per Hover zu öffnen.' }),
+      row(
+        'Fixierte',
+        segmented('hideFixed', [
+          ['auto', 'Auto', 'Nur bei langen, zusammengesetzten Bildern ausblenden – offene Menüs und Dialoge bleiben sichtbar'],
+          ['all', 'Ausblenden', 'Immer ausblenden (Sticky-Header, Chat-Buttons, Menüs …)'],
+          ['none', 'Zeigen', 'Nie ausblenden'],
+        ]),
+      ),
+      h('p', { class: 'ws-help', text: 'Sticky-Header, Menüs, Dialoge. Auto blendet sie nur bei langen Elementen aus.' }),
+    ),
+    group(
+      null,
+      toggle('HD-Modus', {
+        hint: 'Echte 2×–4×-Auflösung, große Elemente ohne Scrollen',
+        getValue: (s) => s.engine === 'hd',
+        setValue: async (on) => {
+          if (on) {
+            const granted = await chrome.permissions.request({ permissions: ['debugger'] });
+            if (!granted) return false;
+          }
+          current.engine = on ? 'hd' : 'standard';
+          return true;
+        },
+      }),
+    ),
+  ];
 
-  root.replaceChildren(...[paddingSection, shapeSection, frameSection, exportSection, captureSection].filter(Boolean));
+  // --- Tabs zusammensetzen -------------------------------------------------------------
+
+  const tabs = [
+    ['padding', 'Abstand', panelPadding],
+    ['style', 'Stil', panelStyle],
+    ['export', 'Export', panelExport],
+    context === 'popup' ? ['capture', 'Aufnahme', panelCapture] : null,
+  ].filter(Boolean);
+
+  const storeKey = `webshot.tab.${context}`;
+  let activeTab = tabs.some(([id]) => id === storage.get(storeKey)) ? storage.get(storeKey) : tabs[0][0];
+
+  const tablist = h('div', { class: 'ws-tabs', role: 'tablist' });
+  const panelsEl = h('div', { class: 'ws-panels' });
+  const tabButtons = [];
+  const panelNodes = [];
+  for (const [id, label, content] of tabs) {
+    const b = h('button', { type: 'button', role: 'tab', class: 'ws-tab', id: `ws-tab-${id}`, 'aria-controls': `ws-panel-${id}`, text: label });
+    b.addEventListener('click', () => selectTab(id));
+    const p = h('div', { class: 'ws-panel', role: 'tabpanel', id: `ws-panel-${id}`, 'aria-labelledby': `ws-tab-${id}` }, ...content);
+    tablist.append(b);
+    panelsEl.append(p);
+    tabButtons.push([id, b]);
+    panelNodes.push([id, p]);
+  }
+  tablist.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = tabs.findIndex(([id]) => id === activeTab);
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length][0];
+    selectTab(next);
+    tabButtons.find(([id]) => id === next)[1].focus();
+  });
+
+  function selectTab(id) {
+    activeTab = id;
+    storage.set(storeKey, id);
+    for (const [tid, b] of tabButtons) {
+      b.setAttribute('aria-selected', String(tid === id));
+      b.tabIndex = tid === id ? 0 : -1;
+    }
+    for (const [pid, p] of panelNodes) p.hidden = pid !== id;
+    panelsEl.scrollTop = 0;
+  }
+
+  root.replaceChildren(h('div', { class: 'ws-controls' }, tablist, panelsEl));
+  selectTab(activeTab);
   refresh();
 
   return {
@@ -410,5 +443,6 @@ export function mountControls(root, settings, { context = 'popup', onChange = ()
       current = next;
       refresh();
     },
+    selectTab,
   };
 }

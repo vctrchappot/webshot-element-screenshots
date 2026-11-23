@@ -186,6 +186,23 @@ Keine Daten verlassen den Rechner.
 - Im Standard-Modus wirkt eine Skalierung über der Bildschirm-Pixeldichte nur als Vergrößerung;
   für echte Schärfe den HD-Modus verwenden.
 
+## 6a. Oberfläche (v1.3)
+
+Leitlinien: ruhig, neutral, ein Akzent (Indigo), viel Weißraum, 1-px-Linien statt Rahmen und Schatten,
+System-Schriften (Segoe UI Variable / SF Pro), Hell und Dunkel nach System.
+
+- **Design-System** in `lib/ui.css` (Farben, Radien, Schatten, Buttons, Regler, Schalter, segmentierte Auswahl)
+  und `lib/icons.js` (einheitliche Linien-Icons). Popup und Editor nutzen dieselben Bausteine.
+- **Einstellungen in vier Tabs** statt einer langen Liste: Abstand · Stil · Export · Aufnahme (nur im Popup).
+  Der zuletzt gewählte Tab wird gemerkt, die Höhe bleibt konstant (kein Springen beim Wechsel).
+- **Abstand als Box-Modell:** Vier Felder um ein Diagramm, dessen Ränder mit den Werten wachsen. Das Kettensymbol in
+  der Mitte verknüpft alle Seiten. Darunter ein Regler für alle Seiten und Schnellwahl-Chips.
+- **Editor als App-Fläche:** feste Höhe mit Leiste, Bühne, Einstellungs-Panel und Verlaufsleiste, Details zur Aufnahme
+  einklappbar.
+- **Auswahlmodus:** Glas-Leiste mit den wichtigsten Tasten in einer Zeile, `?` blendet die übrigen ein; Timer mit
+  Fortschrittsring; Hinweise mit Statussymbol.
+- **Geschützte Seiten:** Das Popup erklärt sofort, warum dort nichts geht, statt erst nach dem Klick.
+
 ## 7. Qualitätssicherung
 
 | Befehl | Inhalt |
@@ -203,6 +220,7 @@ In der CI laufen `lint` und `test`; `test:e2e` braucht ein lokales Chrome.
 | --- | --- | --- |
 | 1 – Grundlage | Element-Auswahl, Abstand, Gestaltung, Standard- und HD-Aufnahme, Editor, Verlauf | ✅ v1.0 |
 | 2 – Aufnahme-Modi & Qualität | Bereich aufziehen, Mehrfachauswahl (ein Bild / einzeln), Timer, Test-Suite im Repo, CI | ✅ v1.1 |
+| 2.2 – Oberfläche | Neues Design-System (hell/dunkel), Tabs, Box-Modell für den Abstand, Editor als App-Layout, überarbeitete Einblendungen auf der Seite | ✅ v1.3 |
 | 2.1 – Menüs & Überlagerungen | Auswahlmodus ohne Abdeckung (Menüs/Hover bleiben offen), Ebenenwahl mit `Tab`, fixierte Elemente nur bei Bedarf ausblenden | ✅ v1.2 |
 | 3 – Anmerkungen | Pfeile, Rechtecke, Text, Hervorheben, Verpixeln/Unkenntlich machen im Editor; Rückgängig | geplant |
 | 4 – Veröffentlichung | Mehrsprachigkeit (`_locales` de/en), Datenschutzerklärung, Store-Grafiken, ZIP-Paket | geplant |
