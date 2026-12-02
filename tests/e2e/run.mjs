@@ -131,10 +131,10 @@ try {
     return openedEditor(target);
   }
 
-  async function startPicker(settings) {
+  async function startPicker(settings, { move = true } = {}) {
     await setSettings({ afterCapture: 'editor', padding: ZERO, fill: 'page', ...settings });
     await page.bringToFront();
-    await page.mouse.move(5, 690);
+    if (move) await page.mouse.move(5, 690);
     const r = await send({ type: 'webshot:start-picker' });
     if (!r?.ok) throw new Error('Auswahlmodus: ' + r?.error);
     await wait(100);
@@ -194,7 +194,7 @@ try {
 
   if (run('C')) {
     await page.evaluate(() => window.scrollTo(0, 300));
-    ed = await captureSelector('#tall', { padding: ZERO, fill: 'page', hideFixed: true });
+    ed = await captureSelector('#tall', { padding: ZERO, fill: 'page', hideFixed: 'all' });
     s = await size(ed);
     check('C Größe 300×2500 (gekachelt)', s[0] === 300 && s[1] === 2500, JSON.stringify(s));
     const bad = await stripes(ed);
@@ -206,7 +206,7 @@ try {
 
   if (run('D')) {
     await page.evaluate(() => window.scrollTo(0, 0));
-    ed = await captureSelector('#edge', { padding: PAD20, fill: 'page', fillColor: '#ffffff', hideFixed: true });
+    ed = await captureSelector('#edge', { padding: PAD20, fill: 'page', fillColor: '#ffffff', hideFixed: 'all' });
     s = await size(ed);
     check('D Größe 90×90', s[0] === 90 && s[1] === 90, JSON.stringify(s));
     check('D außerhalb des Dokuments weiß', near(await px(ed, 5, 5), WHITE));
@@ -217,7 +217,7 @@ try {
 
   if (run('E')) {
     await page.evaluate(() => window.scrollTo(0, 100));
-    ed = await captureSelector('#box', { padding: PAD20, fill: 'page', engine: 'hd', scale: 2 });
+    ed = await captureSelector('#box', { padding: PAD20, fill: 'page', engine: 'hd', scale: 2, hideFixed: 'all' });
     s = await size(ed);
     check('E HD Größe 480×280', s[0] === 480 && s[1] === 280, JSON.stringify(s));
     check('E HD Abstand grün', near(await px(ed, 10, 10), GREEN));
@@ -229,7 +229,7 @@ try {
   }
 
   if (run('F')) {
-    ed = await captureSelector('#tall', { padding: ZERO, fill: 'page', engine: 'hd', scale: 1, hideFixed: true });
+    ed = await captureSelector('#tall', { padding: ZERO, fill: 'page', engine: 'hd', scale: 1, hideFixed: 'all' });
     s = await size(ed);
     check('F HD langes Element 300×2500', s[0] === 300 && s[1] === 2500, JSON.stringify(s));
     const bad = await stripes(ed);
@@ -283,11 +283,15 @@ try {
     await page.bringToFront();
     const t0 = Date.now() - 1000;
     await send({ type: 'webshot:capture-selector', selector: '#box' });
-    await wait(1500);
+    let toastText = '';
+    for (let i = 0; i < 40 && !/Gespeichert/.test(toastText); i++) {
+      await wait(150);
+      toastText = (await shadowText('webshot-toast', '.toast')) || '';
+    }
+    check('I Hinweis angezeigt', /Gespeichert/.test(toastText), toastText);
     const items = await downloadsSince(t0);
     check('I Download mit Dateiname', items.length === 1 && items[0].name === 'test-localhost-div#box.jpg' && items[0].state === 'complete', JSON.stringify(items));
     await removeDownloads(items);
-    check('I Hinweis angezeigt', /Gespeichert/.test((await shadowText('webshot-toast', '.toast')) || ''));
   }
 
   if (run('J')) {
@@ -429,6 +433,156 @@ try {
     check('P Zustand nach Wartezeit aufgenommen (blau)', near(await px(ed, 100, 50), [0, 0, 255, 255]), JSON.stringify(await px(ed, 100, 50)));
     await page.evaluate(() => (document.getElementById('box').style.background = ''));
     await ed.close();
+  }
+
+  if (run('V')) {
+    // Bereich innerhalb eines Links aufziehen: der nachfolgende Klick darf den Link nicht auslösen
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await startPicker();
+    await page.mouse.move(110, 410);
+    await page.mouse.down();
+    await page.mouse.move(200, 430, { steps: 5 });
+    const target = waitEditor();
+    await page.mouse.up();
+    ed = await openedEditor(target);
+    s = await size(ed);
+    check('V Bereich im Link 90×20', s[0] === 90 && s[1] === 20, JSON.stringify(s));
+    await wait(500);
+    check('V Link nicht ausgelöst', page.url().startsWith('http://localhost'), page.url());
+    await ed.close();
+  }
+
+  // ------------------------------------------------- Menüs & Überlagerungen
+  const menuUrl = `http://localhost:${PORT}/menu.html`;
+  let onMenuPage = false;
+  async function menuPage() {
+    if (!onMenuPage) {
+      await page.goto(menuUrl);
+      onMenuPage = true;
+    }
+    await page.bringToFront();
+    await page.evaluate(() => {
+      window.closeMenu();
+      window.clicks = 0;
+      window.scrollTo(0, 0);
+    });
+    await page.mouse.move(900, 600);
+  }
+  const openMenu = async () => {
+    await page.click('#open-btn');
+    await wait(150);
+  };
+  const shown = (id) => page.evaluate((id) => getComputedStyle(document.getElementById(id)).display !== 'none', id);
+  const BLUE = [37, 99, 235, 255];
+  const isBlurred = (p) => p[0] > 60 && p[0] < 200 && Math.abs(p[0] - p[1]) < 6; // Streifen 0/255 → mittleres Grau
+  const isSharp = (p) => p[0] < 30 || p[0] > 225;
+
+  if (run('Q')) {
+    // Menü ist offen; Auswahl der Hintergrund-Ebene (Blur) hinter dem Menü
+    await menuPage();
+    await openMenu();
+    check('Q Menü offen', await shown('menu'));
+    await startPicker({}, { move: false });
+    await page.mouse.move(360, 260);
+    await wait(150);
+    check('Q Menü bleibt beim Start des Auswahlmodus offen', await shown('menu'));
+    check('Q Fokus bleibt erhalten', await page.evaluate(() => document.activeElement?.id === 'menu-btn'));
+    let label = await shadowText('webshot-picker', '.label');
+    check('Q Label zeigt das Menü', /div#menu/.test(label || ''), label);
+    await page.keyboard.press('Tab');
+    await wait(100);
+    label = await shadowText('webshot-picker', '.label');
+    check('Q Tab wählt die Ebene dahinter (Hintergrund)', /div#backdrop/.test(label || '') && /Ebene 2\/2/.test(label || ''), label);
+    const rect = await page.evaluate(() => {
+      const r = document.getElementById('backdrop').getBoundingClientRect();
+      return [Math.round(r.width), Math.round(r.height)];
+    });
+    const target = waitEditor();
+    await page.mouse.click(360, 260);
+    ed = await openedEditor(target);
+    s = await size(ed);
+    check('Q Hintergrund-Ebene aufgenommen', Math.abs(s[0] - rect[0]) <= 1 && Math.abs(s[1] - rect[1]) <= 1, `${JSON.stringify(s)} vs ${JSON.stringify(rect)}`);
+    check('Q Blur im Bild', isBlurred(await px(ed, 5, 5)), JSON.stringify(await px(ed, 5, 5)));
+    check('Q Menü im Bild', near(await px(ed, 500, 260), BLUE, 30), JSON.stringify(await px(ed, 500, 260)));
+    await ed.close();
+  }
+
+  if (run('R')) {
+    // Menü selbst aufnehmen: Blur-Hintergrund im Abstand muss erhalten bleiben
+    await menuPage();
+    await openMenu();
+    ed = await captureSelector('#menu', { padding: { top: 30, right: 30, bottom: 30, left: 30 }, fill: 'page' });
+    s = await size(ed);
+    check('R Menü mit Abstand 360×260', s[0] === 360 && s[1] === 260, JSON.stringify(s));
+    check('R Blur im Abstand erhalten', isBlurred(await px(ed, 5, 5)), JSON.stringify(await px(ed, 5, 5)));
+    check('R Menü blau', near(await px(ed, 180, 40), BLUE, 30), JSON.stringify(await px(ed, 180, 40)));
+    await ed.close();
+
+    // Ausdrücklich „ausblenden“: Überlagerung verschwindet
+    await menuPage();
+    await openMenu();
+    ed = await captureSelector('#menu', { padding: { top: 30, right: 30, bottom: 30, left: 30 }, fill: 'page', hideFixed: 'all' });
+    check('R „Ausblenden“ entfernt den Blur wieder', isSharp(await px(ed, 5, 5)), JSON.stringify(await px(ed, 5, 5)));
+    await ed.close();
+  }
+
+  if (run('S')) {
+    // Bereich über ein offenes Menü aufziehen: Menü und Blur müssen im Bild sein
+    await menuPage();
+    await openMenu();
+    await startPicker({}, { move: false });
+    await page.mouse.move(300, 200);
+    await page.mouse.down();
+    await page.mouse.move(700, 500, { steps: 6 });
+    const target = waitEditor();
+    await page.mouse.up();
+    ed = await openedEditor(target);
+    s = await size(ed);
+    check('S Bereich 400×300', s[0] === 400 && s[1] === 300, JSON.stringify(s));
+    check('S Blur im Bild', isBlurred(await px(ed, 5, 5)), JSON.stringify(await px(ed, 5, 5)));
+    check('S Menü im Bild', near(await px(ed, 100, 60), BLUE, 30), JSON.stringify(await px(ed, 100, 60)));
+    await ed.close();
+  }
+
+  if (run('T')) {
+    // Hover-Menü darf beim Start des Auswahlmodus nicht zuklappen und muss wählbar sein
+    await menuPage();
+    await page.mouse.move(60, 60);
+    await wait(150);
+    check('T Hover-Menü öffnet', await shown('hm-menu'));
+    await startPicker({}, { move: false });
+    await wait(300);
+    check('T Hover-Menü bleibt im Auswahlmodus offen', await shown('hm-menu'));
+    await page.mouse.move(60, 100, { steps: 4 });
+    await wait(150);
+    const label = await shadowText('webshot-picker', '.label');
+    check('T Menüpunkt wählbar', /a#hm1/.test(label || ''), label);
+    const target = waitEditor();
+    await page.mouse.click(60, 100);
+    ed = await openedEditor(target);
+    s = await size(ed);
+    check('T Menüpunkt aufgenommen 160×40', s[0] === 160 && s[1] === 40, JSON.stringify(s));
+    check('T Menüpunkt grün', near(await px(ed, 80, 20), [0, 170, 0, 255], 20), JSON.stringify(await px(ed, 80, 20)));
+    await ed.close();
+  }
+
+  if (run('U')) {
+    // Leertaste im Auswahlmodus darf den fokussierten Button der Seite nicht auslösen
+    await menuPage();
+    await openMenu();
+    await startPicker({}, { move: false });
+    await page.mouse.move(360, 260);
+    await wait(100);
+    const target = waitEditor();
+    await page.keyboard.press('Space');
+    ed = await openedEditor(target);
+    await ed.close();
+    check('U Leertaste löst keinen Klick auf der Seite aus', (await page.evaluate(() => window.clicks)) === 0, String(await page.evaluate(() => window.clicks)));
+  }
+
+  if (onMenuPage) {
+    await page.goto(`http://localhost:${PORT}/test.html`);
+    onMenuPage = false;
   }
 
   if (run('UI')) {

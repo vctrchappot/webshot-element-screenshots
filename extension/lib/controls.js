@@ -377,7 +377,15 @@ export function mountControls(root, settings, { context = 'popup', onChange = ()
             ]),
           ),
           h('p', { class: 'ws-help', text: 'Zeit, um z. B. ein Menü per Hover zu öffnen.' }),
-          boolToggle('hideFixed', 'Fixierte Elemente ausblenden', 'Sticky-Header, Chat-Buttons usw.'),
+          row(
+            'Fixierte',
+            segmented('hideFixed', [
+              ['auto', 'Auto', 'Nur bei langen, zusammengesetzten Bildern ausblenden – offene Menüs und Dialoge bleiben sichtbar'],
+              ['all', 'Ausblenden', 'Immer ausblenden (Sticky-Header, Chat-Buttons, Menüs …)'],
+              ['none', 'Zeigen', 'Nie ausblenden'],
+            ]),
+          ),
+          h('p', { class: 'ws-help', text: 'Sticky-Header, Menüs, Dialoge. Auto blendet sie nur bei langen Elementen aus.' }),
           toggle('HD-Modus', {
             hint: 'Echte 2×–4×-Auflösung, große Elemente ohne Scrollen',
             getValue: (s) => s.engine === 'hd',

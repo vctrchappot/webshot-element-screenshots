@@ -30,6 +30,7 @@ Es gibt keinen Build-Schritt. Nach Codeänderungen auf der Erweiterungskarte auf
 | `Rücktaste` | zuletzt gesammeltes Ziel entfernen |
 | `T` | Timer umschalten (aus, 3, 5, 10 s) – z. B. um ein Menü per Hover zu öffnen |
 | `↑` / `↓` | Eltern- / Kind-Element |
+| `Tab` / `Shift+Tab` | Ebene dahinter / davor (z. B. Menü → Blur-Hintergrund → Seite) |
 | `←` / `→` | vorheriges / nächstes Geschwister-Element |
 | `+` / `−` | Abstand um 4 px ändern |
 | `H` / `U` | markiertes Element ausblenden / wieder einblenden |
@@ -45,11 +46,24 @@ Es gibt keinen Build-Schritt. Nach Codeänderungen auf der Erweiterungskarte auf
 - **Nach der Aufnahme:** Editor öffnen, direkt speichern oder in die Zwischenablage kopieren.
 - **Mehrere Ziele:** als ein gemeinsames Bild oder als einzelne, nummerierte Bilder.
 - **Timer:** Countdown vor der Aufnahme, damit Hover-Zustände und Menüs mit aufs Bild kommen.
-- **Fixierte Elemente ausblenden:** Sticky-Header und schwebende Buttons erscheinen nicht im Bild.
+- **Fixierte Elemente:** *Auto* blendet Sticky-Header und schwebende Buttons nur bei langen, zusammengesetzten
+  Bildern aus; offene Menüs, Dialoge und Blur-Flächen bleiben sonst sichtbar. Alternativ immer ausblenden oder zeigen.
 - **HD-Modus:** echte hohe Auflösung und große Elemente ohne Scrollen (über das DevTools-Protokoll;
   die Berechtigung wird erst beim Einschalten angefragt).
 
 Elemente, die größer als das Browserfenster sind, werden automatisch gescrollt und zusammengesetzt.
+
+### Menüs, Dialoge und Hover-Zustände
+
+Der Auswahlmodus lässt die Seite unberührt: Geöffnete Menüs und Hover-Menüs bleiben offen und lassen sich anwählen.
+
+1. Menü öffnen (bzw. mit der Maus darüberfahren).
+2. **`Alt+Shift+S`** drücken – der Klick auf das Symbol in der Symbolleiste würde der Seite den Fokus nehmen
+   und manche Menüs schließen.
+3. Auf das Menü zeigen. Mit **`Tab`** wählst du die Ebene dahinter, etwa die Blur-Fläche, mit `↑` das Elternelement.
+4. Klicken. Oder einen **Bereich** über Menü und Umgebung aufziehen.
+
+Für Menüs, die sich erst nach einer Aktion öffnen, den **Timer** verwenden.
 
 ### Editor
 
