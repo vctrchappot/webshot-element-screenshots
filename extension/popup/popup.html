@@ -8,37 +8,48 @@
   </head>
   <body>
     <header class="head">
-      <img src="../icons/icon-32.png" width="24" height="24" alt="" />
+      <img class="logo" src="../icons/icon-48.png" width="26" height="26" alt="" />
       <div class="brand">
         <strong>WebShot</strong>
         <span>Element-Screenshots</span>
       </div>
-      <button id="history" class="btn btn-ghost" type="button" title="Verlauf und Editor öffnen">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg>
-        Verlauf
+      <button id="history" class="icon-btn" type="button" title="Verlauf und Editor" aria-label="Verlauf und Editor öffnen">
+        <span data-icon="image" data-size="17"></span>
       </button>
     </header>
 
-    <div class="actions">
+    <section class="actions">
       <button id="pick" class="btn btn-primary btn-lg" type="button">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
-        Element auswählen
+        <span data-icon="scan" data-size="17"></span>
+        <span class="grow">Element auswählen</span>
         <kbd id="shortcut" hidden></kbd>
       </button>
 
       <form id="selector-form" class="selector" autocomplete="off">
-        <input id="selector" class="ws-text" type="text" placeholder="CSS-Selektor, z. B. .card" spellcheck="false" aria-label="CSS-Selektor" />
-        <button class="btn" type="submit">Aufnehmen</button>
+        <span class="selector-icon" data-icon="hash" data-size="14"></span>
+        <input id="selector" type="text" placeholder="oder CSS-Selektor, z. B. .card" spellcheck="false" aria-label="CSS-Selektor" />
+        <button class="icon-btn" type="submit" title="Aufnehmen (Enter)" aria-label="Aufnehmen">
+          <span data-icon="return" data-size="15"></span>
+        </button>
       </form>
 
-      <p id="error" class="error" role="alert" hidden></p>
-    </div>
+      <p id="error" class="notice" role="alert" hidden>
+        <span data-icon="alert" data-size="15"></span>
+        <span id="error-text"></span>
+      </p>
+    </section>
 
     <main id="settings" class="settings"></main>
 
     <footer class="foot">
-      <button id="reset" class="btn btn-ghost" type="button">Zurücksetzen</button>
-      <a id="shortcuts" href="#" class="link">Tastenkürzel ändern</a>
+      <button id="reset" class="btn btn-ghost btn-sm" type="button">
+        <span data-icon="undo" data-size="13"></span>
+        Zurücksetzen
+      </button>
+      <a id="shortcuts" href="#" class="foot-link">
+        <span data-icon="keyboard" data-size="14"></span>
+        Tastenkürzel
+      </a>
     </footer>
 
     <script type="module" src="popup.js"></script>

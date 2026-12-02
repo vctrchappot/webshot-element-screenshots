@@ -5,6 +5,11 @@
 Chrome-Erweiterung für Screenshots einzelner HTML-Elemente – mit einstellbarem Abstand (Padding),
 Füllung, abgerundeten Ecken, Rahmen, Hintergrund, Schatten, HD-Auflösung und Editor mit Verlauf.
 
+<p align="center">
+  <img src="docs/screenshots/popup.png" width="300" alt="Popup mit Abstands-Einstellungen">
+  <img src="docs/screenshots/editor.png" width="560" alt="Editor im Dunkelmodus">
+</p>
+
 Das vollständige Konzept steht in [docs/KONZEPT.md](docs/KONZEPT.md).
 
 ## Installation (Entwicklermodus)
@@ -25,7 +30,8 @@ Es gibt keinen Build-Schritt. Nach Codeänderungen auf der Erweiterungskarte auf
 | Taste | Funktion im Auswahlmodus |
 | --- | --- |
 | Klick / `Enter` | Element aufnehmen |
-| Ziehen | Bereich aufziehen und aufnehmen |
+| Ziehen | Vordergrund-Elemente im Bereich auswählen (sonst freien Bereich aufnehmen) |
+| `Alt`+Ziehen | freien Bereich erzwingen |
 | `Shift`+Klick / `Shift`+Ziehen | mehrere Elemente/Bereiche sammeln, dann `Enter` |
 | `Rücktaste` | zuletzt gesammeltes Ziel entfernen |
 | `T` | Timer umschalten (aus, 3, 5, 10 s) – z. B. um ein Menü per Hover zu öffnen |
@@ -43,7 +49,7 @@ Es gibt keinen Build-Schritt. Nach Codeänderungen auf der Erweiterungskarte auf
 - **Hintergrund & Schatten:** äußerer Rand mit Farbe oder Verlauf, weicher Schatten.
 - **Export:** Skalierung (Auto, 1×–4×), PNG/JPEG/WebP, Qualität, Dateiname mit Platzhaltern
   `{host}` `{title}` `{tag}` `{date}` `{time}`.
-- **Nach der Aufnahme:** Editor öffnen, direkt speichern oder in die Zwischenablage kopieren.
+- **Nach der Aufnahme:** Standardmäßig direkt in die Zwischenablage kopieren (mit Hinweis-Toast am Bildschirmrand zum Öffnen im Editor); alternativ direkt im Editor öffnen oder herunterladen.
 - **Mehrere Ziele:** als ein gemeinsames Bild oder als einzelne, nummerierte Bilder.
 - **Timer:** Countdown vor der Aufnahme, damit Hover-Zustände und Menüs mit aufs Bild kommen.
 - **Fixierte Elemente:** *Auto* blendet Sticky-Header und schwebende Buttons nur bei langen, zusammengesetzten
@@ -52,6 +58,12 @@ Es gibt keinen Build-Schritt. Nach Codeänderungen auf der Erweiterungskarte auf
   die Berechtigung wird erst beim Einschalten angefragt).
 
 Elemente, die größer als das Browserfenster sind, werden automatisch gescrollt und zusammengesetzt.
+
+### Oberfläche
+
+Ruhig und reduziert, hell und dunkel nach Systemeinstellung. Das Popup und der Editor teilen sich dieselben
+Einstellungen in vier Tabs: **Abstand** (mit Box-Modell-Diagramm), **Stil**, **Export** und **Aufnahme**.
+Im Auswahlmodus zeigt `?` die vollständige Tastenübersicht.
 
 ### Menüs, Dialoge und Hover-Zustände
 

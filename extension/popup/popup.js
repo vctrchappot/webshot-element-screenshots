@@ -1,22 +1,25 @@
 import { loadSettings, saveSettings, resetSettings } from '../lib/settings.js';
 import { mountControls } from '../lib/controls.js';
+import { hydrateIcons } from '../lib/icons.js';
 
 const $ = (id) => document.getElementById(id);
-const errorBox = $('error');
+
+hydrateIcons();
+
+// Seiten, auf denen Chrome keine Erweiterungen zulässt
+const RESTRICTED = /^(chrome|chrome-extension|chrome-search|chrome-untrusted|devtools|edge|about|view-source|data):|^https:\/\/(chrome\.google\.com\/webstore|chromewebstore\.google\.com)/i;
 
 let settings = await loadSettings();
 // Sofort speichern: Das Popup kann sich jederzeit schließen (Fokusverlust).
 let saving = Promise.resolve();
 const save = () => (saving = saveSettings(settings));
 
-const controls = mountControls($('settings'), settings, {
-  context: 'popup',
-  onChange: save,
-});
+const controls = mountControls($('settings'), settings, { context: 'popup', onChange: save });
 
 function showError(text) {
-  errorBox.textContent = text;
-  errorBox.hidden = !text;
+  $('error-text').textContent = text;
+  $('error').hidden = !text;
+  document.body.classList.toggle('has-error', !!text);
 }
 
 async function activeTab() {
@@ -73,3 +76,12 @@ chrome.storage.session
   ?.get('lastSelector')
   .then(({ lastSelector }) => lastSelector && ($('selector').value = lastSelector))
   .catch(() => {});
+
+// Auf geschützten Seiten gleich erklären, warum nichts geht (statt erst nach dem Klick)
+activeTab().then((tab) => {
+  if (tab?.url && RESTRICTED.test(tab.url)) {
+    showError('Auf dieser Seite sind Erweiterungen nicht erlaubt (z. B. chrome://-Seiten oder der Web Store).');
+    $('pick').disabled = true;
+    $('selector-form').querySelector('button').disabled = true;
+  }
+});
