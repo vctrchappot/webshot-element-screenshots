@@ -39,7 +39,7 @@
   const CSS = `
     :host { all: initial; }
     * { box-sizing: border-box; }
-    .pad, .box, .label, .sel, .drag, .hud, .countdown, .toast { position: fixed; pointer-events: none; }
+    .pad, .box, .label, .sel, .drag, .drag-hit, .hud, .countdown { position: fixed; pointer-events: none; }
     .pad, .box, .label, .drag { display: none; }
 
     .pad { border: 1px dashed rgba(112,138,255,.85); background: rgba(112,138,255,.07); border-radius: 3px; }
@@ -56,6 +56,8 @@
       font: 700 11px/1 "Segoe UI",system-ui,sans-serif; padding: 3px 6px; border-radius: 5px 5px 0 0; }
 
     .drag { border: 1.5px solid #6c86ff; background: rgba(108,134,255,.12); border-radius: 2px; box-shadow: 0 0 0 100vmax rgba(10,12,24,.3); }
+    .drag-hit { outline: 2px solid #38bdf8; outline-offset: -1px; background: rgba(56,189,248,.16); border-radius: 3px;
+      box-shadow: 0 0 0 3px rgba(56,189,248,.14); }
 
     .hud { left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 18px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
       gap: 2px; max-width: calc(100vw - 32px); padding: 5px;
@@ -87,7 +89,7 @@
     .countdown small { display: block; margin-top: 2px; color: #9a9eab; font-size: 11.5px; }
     @keyframes ring { to { stroke-dashoffset: 94.25; } }
 
-    .toast { right: 18px; bottom: 18px; display: flex; align-items: flex-start; gap: 11px; max-width: min(420px, calc(100vw - 36px)); padding: 11px 16px 11px 12px;
+    .toast { position: fixed; pointer-events: auto; right: 18px; bottom: 18px; display: flex; align-items: flex-start; gap: 11px; max-width: min(420px, calc(100vw - 36px)); padding: 11px 14px 11px 12px;
       font: 13px/1.4 "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,sans-serif; letter-spacing: -.005em; color: #f4f4f8;
       background: rgba(20,21,25,.93); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
       border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.38), 0 0 0 1px rgba(255,255,255,.09); animation: pop .22s cubic-bezier(.2,.7,.2,1); }
@@ -95,8 +97,18 @@
     .toast.success .ic { background: #1fa463; }
     .toast.error .ic { background: #e5484d; }
     .toast .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-    .toast .body { display: grid; gap: 2px; padding-top: 3px; }
+    .toast .body { display: grid; gap: 2px; padding-top: 2px; flex: 1; min-width: 0; }
     .toast .note { color: #9a9eab; font-size: 12px; }
+    .toast .toast-btn { appearance: none; border: 0; border-radius: 8px; padding: 6px 11px; margin-top: 7px; width: fit-content;
+      font: 600 12px/1.2 "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+      color: #cfd8ff; background: rgba(108,134,255,.22); box-shadow: inset 0 0 0 1px rgba(108,134,255,.38);
+      cursor: pointer; transition: background .15s, color .15s; }
+    .toast .toast-btn:hover { background: #6c86ff; color: #fff; }
+    .toast .toast-btn:focus-visible { outline: 2px solid #8ea2ff; outline-offset: 2px; }
+    .toast .toast-close { appearance: none; flex: none; border: 0; background: transparent; color: #8b8f9e; padding: 4px; margin: -2px -4px -2px 2px;
+      border-radius: 6px; cursor: pointer; display: grid; place-items: center; line-height: 1; transition: color .15s, background .15s; }
+    .toast .toast-close:hover { color: #fff; background: rgba(255,255,255,.1); }
+    .toast .toast-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
     @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
   `;
@@ -121,6 +133,7 @@
     check: 'M20 6 9 17l-5-5',
     alert: 'M12 8v5M12 17h.01',
     info: 'M12 11v5M12 7.5h.01',
+    close: 'M18 6 6 18M6 6l12 12',
   };
   function svgIcon(name) {
     const svg = document.createElementNS(SVG_NS, 'svg');
@@ -152,8 +165,9 @@
     const hud = el('div', 'hud');
     const sels = el('div');
     const drag = el('div', 'drag');
-    root.append(sels, pad, box, drag, label, hud);
-    ui = { host, root, sels, pad, box, drag, label, hud };
+    const dragHits = el('div');
+    root.append(sels, pad, box, drag, dragHits, label, hud);
+    ui = { host, root, sels, pad, box, drag, dragHits, label, hud };
     renderHud();
   }
 
@@ -192,6 +206,7 @@
       hint('↑ ↓', 'Eltern / Kind'),
       hint('← →', 'Nachbarn'),
       hint('Shift Tab', 'Ebene davor'),
+      hint('Alt Ziehen', 'Freier Bereich'),
       hint('H', 'Ausblenden'),
       hint('U', 'Zurückholen'),
       hint('⌫', 'Auswahl entfernen'),
@@ -205,7 +220,7 @@
         brand,
         n ? el('span', 'count', `${n} ausgewählt`) : null,
         n ? hint('Enter', 'Aufnehmen') : hint('Klick', 'Element'),
-        hint('Ziehen', 'Bereich'),
+        hint('Ziehen', 'Elemente / Bereich'),
         hint('Shift', n ? 'Weitere' : 'Mehrere'),
         hint('Tab', 'Ebene'),
         el('span', 'sep'),
@@ -287,15 +302,164 @@
     });
   }
 
+  const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'TITLE', 'BR', 'WBR']);
+  const REPLACED_TAGS = new Set([
+    'IMG', 'SVG', 'CANVAS', 'VIDEO', 'AUDIO', 'IFRAME', 'OBJECT', 'EMBED', 'INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'HR',
+  ]);
+
+  function isTransparentColor(c) {
+    if (!c || c === 'transparent') return true;
+    const m = c.match(/^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)$/);
+    return m ? Number(m[1]) === 0 : false;
+  }
+
+  function hasVisualContent(node, cs) {
+    if (REPLACED_TAGS.has(node.tagName)) return true;
+    if (!isTransparentColor(cs.backgroundColor)) return true;
+    if (cs.backgroundImage && cs.backgroundImage !== 'none') return true;
+    if (cs.boxShadow && cs.boxShadow !== 'none') return true;
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      if (parseFloat(cs[`border${side}Width`]) > 0 && !isTransparentColor(cs[`border${side}Color`])) return true;
+    }
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3 && child.nodeValue.trim()) return true;
+    }
+    return node.children.length > 0;
+  }
+
+  function hasZeroOpacity(node) {
+    for (let cur = node; cur && cur !== document.documentElement; cur = cur.parentElement) {
+      if (Number(getComputedStyle(cur).opacity) === 0) return true;
+    }
+    return false;
+  }
+
+  function containsDeep(ancestor, node) {
+    let cur = node;
+    while (cur) {
+      if (cur === ancestor) return true;
+      cur = cur.parentNode || cur.host;
+    }
+    return false;
+  }
+
+  function topElementAt(x, y) {
+    const cx = Math.min(innerWidth - 1, Math.max(0, x));
+    const cy = Math.min(innerHeight - 1, Math.max(0, y));
+    for (const raw of document.elementsFromPoint(cx, cy)) {
+      if (raw === ui?.host || raw === toastHost?.host) continue;
+      let node = raw;
+      while (node.shadowRoot) {
+        const inner = node.shadowRoot.elementsFromPoint(cx, cy)[0];
+        if (!inner || inner === node) break;
+        node = inner;
+      }
+      return node;
+    }
+    return null;
+  }
+
+  function isForeground(node, er) {
+    const l = Math.max(0, er.left);
+    const t = Math.max(0, er.top);
+    const r = Math.min(innerWidth, er.right);
+    const b = Math.min(innerHeight, er.bottom);
+    if (r - l < 1 || b - t < 1) return false;
+    const w = r - l;
+    const h = b - t;
+    const pts =
+      w >= 8 && h >= 8
+        ? [
+            [l + w * 0.5, t + h * 0.5],
+            [l + w * 0.25, t + h * 0.25],
+            [l + w * 0.75, t + h * 0.25],
+            [l + w * 0.25, t + h * 0.75],
+            [l + w * 0.75, t + h * 0.75],
+          ]
+        : [[l + w * 0.5, t + h * 0.5]];
+    let hits = 0;
+    for (const [px, py] of pts) {
+      const top = topElementAt(px, py);
+      if (top && containsDeep(node, top)) hits++;
+    }
+    return hits >= Math.ceil(pts.length / 2);
+  }
+
+  /**
+   * Findet sichtbare Vordergrund-Elemente, die vollständig im aufgezogenen Rechteck liegen.
+   * Ist ein Elternelement bereits vollständig enthalten, werden dessen Kinder nicht einzeln gelistet.
+   */
+  function findElementsInDrag(dr) {
+    if (dr.width < 2 || dr.height < 2 || !document.body) return [];
+    const tol = 2;
+    const out = [];
+    const MAX_HITS = 50;
+
+    function walk(parent) {
+      for (const node of parent.children) {
+        if (out.length >= MAX_HITS) return;
+        if (node === ui?.host || node === toastHost?.host || SKIP_TAGS.has(node.tagName)) continue;
+        const er = node.getBoundingClientRect();
+        const inside =
+          er.width >= 2 &&
+          er.height >= 2 &&
+          er.left >= dr.left - tol &&
+          er.top >= dr.top - tol &&
+          er.right <= dr.right + tol &&
+          er.bottom <= dr.bottom + tol;
+
+        if (inside) {
+          const cs = getComputedStyle(node);
+          if (cs.display === 'none' || Number(cs.opacity) === 0) continue;
+          if (cs.visibility !== 'hidden' && !hasZeroOpacity(node) && hasVisualContent(node, cs) && isForeground(node, er)) {
+            out.push(node);
+            continue;
+          }
+        }
+        if (node.shadowRoot) walk(node.shadowRoot);
+        if (node.children.length) walk(node);
+      }
+    }
+
+    walk(document.body);
+    return out;
+  }
+
+  function renderDragHits(matches) {
+    const boxes = ui.dragHits.children;
+    while (boxes.length > matches.length) boxes[boxes.length - 1].remove();
+    while (boxes.length < matches.length) ui.dragHits.append(el('div', 'drag-hit'));
+    matches.forEach((node, i) => {
+      const r = node.getBoundingClientRect();
+      place(boxes[i], r.left, r.top, r.width, r.height);
+    });
+  }
+
   function updateDrag() {
     const r = dragDocRect();
-    place(ui.drag, r.x - scrollX, r.y - scrollY, r.w, r.h);
+    const cl = { left: r.x - scrollX, top: r.y - scrollY, right: r.x - scrollX + r.w, bottom: r.y - scrollY + r.h, width: r.w, height: r.h };
+    place(ui.drag, cl.left, cl.top, cl.width, cl.height);
     ui.pad.style.display = ui.box.style.display = 'none';
-    ui.label.replaceChildren('Bereich', el('span', 'dim', `${Math.round(r.w)} × ${Math.round(r.h)}`));
+
+    const matches = S.drag.alt ? [] : findElementsInDrag(cl);
+    S.drag.matches = matches;
+    renderDragHits(matches);
+
+    if (matches.length === 1) {
+      const mr = matches[0].getBoundingClientRect();
+      ui.label.replaceChildren(describe(matches[0]), el('span', 'dim', `${Math.round(mr.width)} × ${Math.round(mr.height)}`));
+    } else if (matches.length > 1) {
+      const u = unionClientRect(matches.map((node) => ({ node })));
+      ui.label.replaceChildren(`${matches.length} Elemente`, el('span', 'dim', `${Math.round(u.width)} × ${Math.round(u.height)}`));
+    } else {
+      ui.label.replaceChildren('Bereich', el('span', 'dim', `${Math.round(r.w)} × ${Math.round(r.h)}`));
+    }
     ui.label.style.display = 'block';
-    let ly = r.y - scrollY - 30;
-    if (ly < 4) ly = r.y - scrollY + r.h + 6;
-    place(ui.label, Math.max(4, r.x - scrollX), Math.min(innerHeight - 30, ly));
+    const lw = ui.label.offsetWidth;
+    let ly = cl.top - 30;
+    if (ly < 4) ly = cl.top + cl.height + 6;
+    const lx = Math.min(Math.max(4, cl.left), Math.max(4, innerWidth - lw - 4));
+    place(ui.label, lx, Math.min(innerHeight - 30, ly));
   }
 
   function update() {
@@ -303,6 +467,7 @@
     renderSelection();
     if (S.drag?.active) return updateDrag();
     ui.drag.style.display = 'none';
+    if (ui.dragHits.childElementCount) ui.dragHits.replaceChildren();
     const node = S.hover;
     if (!node || !node.isConnected) {
       ui.pad.style.display = ui.box.style.display = ui.label.style.display = 'none';
@@ -410,7 +575,7 @@
     block(e);
     if (e.button !== 0) return;
     S.mouse = { x: e.clientX, y: e.clientY };
-    S.drag = { x: e.clientX + scrollX, y: e.clientY + scrollY, sx: e.clientX, sy: e.clientY, active: false };
+    S.drag = { x: e.clientX + scrollX, y: e.clientY + scrollY, sx: e.clientX, sy: e.clientY, active: false, alt: e.altKey, matches: [] };
   }
 
   /**
@@ -428,26 +593,44 @@
     timer = setTimeout(() => window.removeEventListener('click', handler, true), 400);
   }
 
+  function mergeItems(base, incoming) {
+    const out = [...base];
+    for (const item of incoming) {
+      if (item.node && out.some((it) => it.node === item.node)) continue;
+      out.push(item);
+    }
+    return out;
+  }
+
   function onUp(e) {
     block(e);
     if (!S.drag) return;
     S.mouse = { x: e.clientX, y: e.clientY };
     const wasDrag = S.drag.active;
     const r = dragDocRect();
+    const forceArea = e.altKey || S.drag.alt;
     S.drag = null;
     if (!wasDrag) return; // normaler Klick → onClick
     S.suppressClick = true;
     swallowNextClick();
     scheduleUpdate();
     if (r.w < 2 || r.h < 2) return;
-    const item = { doc: r };
-    if (e.shiftKey) addToSelection(item);
-    else choose([...S.selection, item]);
+    const cl = { left: r.x - scrollX, top: r.y - scrollY, right: r.x - scrollX + r.w, bottom: r.y - scrollY + r.h, width: r.w, height: r.h };
+    const matches = forceArea ? [] : findElementsInDrag(cl);
+    const items = matches.length ? matches.map((node) => ({ node })) : [{ doc: r }];
+    if (e.shiftKey) {
+      S.selection = mergeItems(S.selection, items);
+      renderHud();
+      scheduleUpdate();
+    } else {
+      choose(mergeItems(S.selection, items));
+    }
   }
 
   function onMove(e) {
     S.mouse = { x: e.clientX, y: e.clientY };
     if (S.drag) {
+      S.drag.alt = e.altKey;
       if (!S.drag.active && Math.hypot(e.clientX - S.drag.sx, e.clientY - S.drag.sy) > DRAG_THRESHOLD) S.drag.active = true;
       if (S.drag.active) return scheduleUpdate();
     }
@@ -472,12 +655,6 @@
     if (!node) return;
     if (e.shiftKey) toggleInSelection(node);
     else choose(S.selection.some((it) => it.node === node) ? S.selection : [...S.selection, { node }]);
-  }
-
-  function addToSelection(item) {
-    S.selection.push(item);
-    renderHud();
-    scheduleUpdate();
   }
 
   function toggleInSelection(node) {
@@ -606,6 +783,13 @@
         scheduleUpdate();
         break;
       }
+      case 'Alt':
+        if (S.drag?.active) {
+          S.drag.alt = true;
+          scheduleUpdate();
+        }
+        handled = false;
+        break;
       default:
         handled = false;
     }
@@ -615,7 +799,13 @@
   }
 
   function blockKeyUp(e) {
-    if (!S.active || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!S.active) return;
+    if (e.key === 'Alt' && S.drag?.active) {
+      S.drag.alt = false;
+      scheduleUpdate();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
     e.stopImmediatePropagation();
   }
@@ -873,9 +1063,15 @@
 
   let toastHost = null;
   let toastTimer = 0;
-  function showToast(text, kind = 'info', note = '') {
-    toastHost?.host.remove();
+  function dismissToast() {
     clearTimeout(toastTimer);
+    toastTimer = 0;
+    toastHost?.host.remove();
+    toastHost = null;
+  }
+
+  function showToast(text, kind = 'info', note = '', action = null) {
+    dismissToast();
     toastHost = createHost('webshot-toast');
     const box = el('div', `toast ${kind}`);
     const ic = el('span', 'ic');
@@ -883,15 +1079,36 @@
     const body = el('span', 'body');
     body.append(el('span', 'msg', text));
     if (note) body.append(el('span', 'note', note));
-    box.append(ic, body);
+    if (action?.id) {
+      const btn = el('button', 'toast-btn', 'Im Editor öffnen');
+      btn.type = 'button';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dismissToast();
+        chrome.runtime.sendMessage({ type: 'webshot:open-editor', id: action.id, note: action.note || '' }).catch(() => {});
+      });
+      body.append(btn);
+    }
+    const close = el('button', 'toast-close');
+    close.type = 'button';
+    close.title = 'Schließen';
+    close.setAttribute('aria-label', 'Schließen');
+    close.append(svgIcon('close'));
+    close.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dismissToast();
+    });
+    box.append(ic, body, close);
     toastHost.root.append(box);
-    toastTimer = setTimeout(
-      () => {
-        toastHost?.host.remove();
-        toastHost = null;
-      },
-      note || kind === 'error' ? 6000 : 3500,
-    );
+
+    const duration = action?.id || note || kind === 'error' ? 6000 : 3500;
+    const arm = (ms) => {
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(dismissToast, ms);
+    };
+    box.addEventListener('mouseenter', () => clearTimeout(toastTimer));
+    box.addEventListener('mouseleave', () => arm(2500));
+    arm(duration);
   }
 
   // -------------------------------------------------------------------------
@@ -943,7 +1160,7 @@
         copy(msg.base64).then(sendResponse);
         return true;
       case 'webshot:toast':
-        showToast(msg.text, msg.kind, msg.note);
+        showToast(msg.text, msg.kind, msg.note, msg.action);
         sendResponse({ ok: true });
         return false;
       default:

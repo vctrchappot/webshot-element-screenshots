@@ -303,7 +303,7 @@ try {
 
   // ---------------------------------------------------------------- Phase 2
   if (run('K')) {
-    // Bereich aufziehen: (90,140) → (310,260) umfasst #box (100,150 200×100) mit 10 px Rand
+    // Drag-Shot über #box (100,150 200×100): erkennt Vordergrund-Element automatisch
     await page.evaluate(() => window.scrollTo(0, 0));
     await startPicker();
     await page.mouse.move(90, 140);
@@ -312,15 +312,35 @@ try {
     await page.mouse.move(310, 260, { steps: 5 });
     await wait(100);
     const label = await shadowText('webshot-picker', '.label');
-    check('K Label zeigt Bereichsgröße', /Bereich/.test(label || '') && /220 × 120/.test(label || ''), label);
-    const target = waitEditor();
+    check('K Drag-Shot erkennt Element', /div#box/.test(label || '') && /200 × 100/.test(label || ''), label);
+    const hits = await page.evaluate(() => document.querySelector('webshot-picker').shadowRoot.querySelectorAll('.drag-hit').length);
+    check('K Drag-Shot hebt Treffer hervor', hits === 1, String(hits));
+    let target = waitEditor();
     await page.mouse.up();
     ed = await openedEditor(target);
     s = await size(ed);
-    check('K Bereich 220×120', s[0] === 220 && s[1] === 120, JSON.stringify(s));
+    check('K Element 200×100 aufgenommen', s[0] === 200 && s[1] === 100, JSON.stringify(s));
+    check('K Element komplett rot', near(await px(ed, 10, 10), RED) && near(await px(ed, 190, 90), RED));
+    check('K kein Klick auf die Seite', page.url().includes('localhost'));
+    await ed.close();
+
+    // Alt+Ziehen erzwingt freien Bereich (90,140) → (310,260) = 220×120
+    await startPicker();
+    await page.keyboard.down('Alt');
+    await page.mouse.move(90, 140);
+    await page.mouse.down();
+    await page.mouse.move(310, 260, { steps: 5 });
+    await wait(100);
+    const areaLabel = await shadowText('webshot-picker', '.label');
+    check('K Alt+Ziehen zeigt Bereichsgröße', /Bereich/.test(areaLabel || '') && /220 × 120/.test(areaLabel || ''), areaLabel);
+    target = waitEditor();
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    ed = await openedEditor(target);
+    s = await size(ed);
+    check('K Freier Bereich 220×120', s[0] === 220 && s[1] === 120, JSON.stringify(s));
     check('K Rand grün', near(await px(ed, 5, 5), GREEN));
     check('K Element rot ab (10,10)', near(await px(ed, 10, 10), RED) && near(await px(ed, 9, 9), GREEN));
-    check('K kein Klick auf die Seite', page.url().includes('localhost'));
     await ed.close();
   }
 
@@ -527,18 +547,52 @@ try {
   }
 
   if (run('S')) {
-    // Bereich über ein offenes Menü aufziehen: Menü und Blur müssen im Bild sein
+    // Drag-Shot über offenes Menü: wählt das Vordergrund-Menü (#menu 300×200), nicht den Hintergrund
     await menuPage();
     await openMenu();
     await startPicker({}, { move: false });
     await page.mouse.move(300, 200);
     await page.mouse.down();
     await page.mouse.move(700, 500, { steps: 6 });
-    const target = waitEditor();
+    await wait(100);
+    const menuLabel = await shadowText('webshot-picker', '.label');
+    check('S Drag-Shot erkennt Vordergrund-Menü', /div#menu/.test(menuLabel || ''), menuLabel);
+    let target = waitEditor();
     await page.mouse.up();
     ed = await openedEditor(target);
     s = await size(ed);
-    check('S Bereich 400×300', s[0] === 400 && s[1] === 300, JSON.stringify(s));
+    check('S Menü 300×200 aufgenommen', s[0] === 300 && s[1] === 200, JSON.stringify(s));
+    check('S Menü blau', near(await px(ed, 150, 40), BLUE, 30), JSON.stringify(await px(ed, 150, 40)));
+    await ed.close();
+
+    // Verdeckter Button hinter dem Backdrop wird NICHT als Vordergrund-Element gewählt
+    await menuPage();
+    await openMenu();
+    await startPicker({}, { move: false });
+    await page.mouse.move(20, 180);
+    await page.mouse.down();
+    await page.mouse.move(180, 260, { steps: 5 });
+    await wait(100);
+    const occludedLabel = await shadowText('webshot-picker', '.label');
+    check('S Verdecktes Element hinter Backdrop ignoriert', /Bereich/.test(occludedLabel || ''), occludedLabel);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await page.keyboard.press('Escape');
+
+    // Alt+Ziehen über offenes Menü: freier Bereich 400×300 mit Blur und Menü
+    await menuPage();
+    await openMenu();
+    await startPicker({}, { move: false });
+    await page.keyboard.down('Alt');
+    await page.mouse.move(300, 200);
+    await page.mouse.down();
+    await page.mouse.move(700, 500, { steps: 6 });
+    target = waitEditor();
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    ed = await openedEditor(target);
+    s = await size(ed);
+    check('S Alt+Ziehen Bereich 400×300', s[0] === 400 && s[1] === 300, JSON.stringify(s));
     check('S Blur im Bild', isBlurred(await px(ed, 5, 5)), JSON.stringify(await px(ed, 5, 5)));
     check('S Menü im Bild', near(await px(ed, 100, 60), BLUE, 30), JSON.stringify(await px(ed, 100, 60)));
     await ed.close();
@@ -583,6 +637,54 @@ try {
   if (onMenuPage) {
     await page.goto(`http://localhost:${PORT}/test.html`);
     onMenuPage = false;
+  }
+
+  if (run('W')) {
+    // Standardverhalten: automatisch in die Zwischenablage kopieren + Toast mit Editor-Button (kein automatisches Öffnen)
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await setSettings({ padding: ZERO, fill: 'page' }); // afterCapture nicht gesetzt → Standard 'clipboard'
+    await page.bringToFront();
+    const editorsBefore = (await browser.targets()).filter((t) => t.url().includes('/editor/editor.html')).length;
+    await send({ type: 'webshot:capture-selector', selector: '#box' });
+    let toastText = '';
+    for (let i = 0; i < 40 && !/Zwischenablage/.test(toastText); i++) {
+      await wait(150);
+      toastText = (await shadowText('webshot-toast', '.toast')) || '';
+    }
+    check('W Toast bestätigt Zwischenablage', /In die Zwischenablage kopiert/.test(toastText), toastText);
+    const editorsAfter = (await browser.targets()).filter((t) => t.url().includes('/editor/editor.html')).length;
+    check('W Editor öffnet sich nicht automatisch', editorsAfter === editorsBefore, `${editorsBefore} → ${editorsAfter}`);
+    const btnText = await shadowText('webshot-toast', '.toast-btn');
+    check('W Toast bietet Editor-Button', /Im Editor öffnen/.test(btnText || ''), btnText);
+    const target = waitEditor();
+    await page.evaluate(() => document.querySelector('webshot-toast')?.shadowRoot.querySelector('.toast-btn')?.click());
+    ed = await openedEditor(target);
+    s = await size(ed);
+    check('W Klick auf Toast öffnet Editor mit Aufnahme', s[0] === 200 && s[1] === 100 && near(await px(ed, 100, 50), RED), JSON.stringify(s));
+    check('W Toast nach Klick entfernt', await page.evaluate(() => !document.querySelector('webshot-toast')));
+    await ed.close();
+  }
+
+  if (run('X')) {
+    // Drag-Shot über mehrere Vordergrund-Elemente (#box + #lnk): wählt beide aus
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await startPicker({ multi: 'union' });
+    await page.mouse.move(80, 130);
+    await page.mouse.down();
+    await page.mouse.move(320, 460, { steps: 6 });
+    await wait(100);
+    const label = await shadowText('webshot-picker', '.label');
+    check('X Drag-Shot erkennt 2 Elemente', /2 Elemente/.test(label || '') && /200 × 290/.test(label || ''), label);
+    const hits = await page.evaluate(() => document.querySelector('webshot-picker').shadowRoot.querySelectorAll('.drag-hit').length);
+    check('X beide Elemente hervorgehoben', hits === 2, String(hits));
+    const target = waitEditor();
+    await page.mouse.up();
+    ed = await openedEditor(target);
+    s = await size(ed);
+    check('X gemeinsamer Ausschnitt 200×290', s[0] === 200 && s[1] === 290, JSON.stringify(s));
+    check('X oben rot (#box)', near(await px(ed, 50, 50), RED));
+    check('X unten gelb (#lnk)', near(await px(ed, 50, 270), YELLOW));
+    await ed.close();
   }
 
   if (run('UI')) {

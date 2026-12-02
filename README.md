@@ -30,7 +30,8 @@ Es gibt keinen Build-Schritt. Nach Codeänderungen auf der Erweiterungskarte auf
 | Taste | Funktion im Auswahlmodus |
 | --- | --- |
 | Klick / `Enter` | Element aufnehmen |
-| Ziehen | Bereich aufziehen und aufnehmen |
+| Ziehen | Vordergrund-Elemente im Bereich auswählen (sonst freien Bereich aufnehmen) |
+| `Alt`+Ziehen | freien Bereich erzwingen |
 | `Shift`+Klick / `Shift`+Ziehen | mehrere Elemente/Bereiche sammeln, dann `Enter` |
 | `Rücktaste` | zuletzt gesammeltes Ziel entfernen |
 | `T` | Timer umschalten (aus, 3, 5, 10 s) – z. B. um ein Menü per Hover zu öffnen |
