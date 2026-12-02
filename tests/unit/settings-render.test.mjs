@@ -23,6 +23,12 @@ test('merge verwirft Werte mit falschem Typ, erlaubt aber Zahl oder "auto" für 
   assert.equal(merge(DEFAULTS, { multi: 'separate' }).multi, 'separate');
 });
 
+test('afterCapture: Vorgabe clipboard, andere gültige Werte bleiben', () => {
+  assert.equal(DEFAULTS.afterCapture, 'clipboard');
+  assert.equal(merge(DEFAULTS, { afterCapture: 'editor' }).afterCapture, 'editor');
+  assert.equal(merge(DEFAULTS, { afterCapture: 'download' }).afterCapture, 'download');
+});
+
 test('hideFixed: Vorgabe auto, gültige Werte bleiben, alter Wahrheitswert wird verworfen', () => {
   assert.equal(DEFAULTS.hideFixed, 'auto');
   assert.equal(merge(DEFAULTS, { hideFixed: 'all' }).hideFixed, 'all');

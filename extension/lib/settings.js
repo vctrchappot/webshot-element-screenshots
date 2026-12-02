@@ -23,8 +23,8 @@ export const DEFAULTS = Object.freeze({
   quality: 0.92,
   filename: 'webshot-{host}-{date}-{time}',
   saveAs: false,
-  /** 'editor' | 'download' | 'clipboard' */
-  afterCapture: 'editor',
+  /** 'clipboard' | 'editor' | 'download' */
+  afterCapture: 'clipboard',
   /** 'standard' | 'hd' */
   engine: 'standard',
   /** Fixierte/klebende Elemente: 'auto' = nur bei zusammengesetzten Bildern ausblenden, 'all' = immer, 'none' = nie */

@@ -11,7 +11,7 @@ const MENU_ID = 'webshot-pick';
 // Einstiegspunkte
 // ---------------------------------------------------------------------------
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener(async (details) => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_ID,
@@ -19,6 +19,16 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ['page', 'selection', 'image', 'link', 'video'],
     });
   });
+  if (details?.reason === 'update') {
+    const data = await chrome.storage.local.get(['settings', 'migratedClipboardDefault']).catch(() => ({}));
+    if (!data.migratedClipboardDefault) {
+      const patch = { migratedClipboardDefault: true };
+      if (data.settings?.afterCapture === 'editor') {
+        patch.settings = { ...data.settings, afterCapture: 'clipboard' };
+      }
+      await chrome.storage.local.set(patch).catch(() => {});
+    }
+  }
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -67,6 +77,10 @@ const handlers = {
   // Inhaltsskript → Ziel(e) wurden ausgewählt
   async 'webshot:selected'(msg, sender) {
     runCapture(sender.tab, msg.count || 1).catch((e) => reportFailure(sender.tab, e));
+  },
+  // Inhaltsskript → Editor für eine Aufnahme öffnen (aus dem Toast)
+  async 'webshot:open-editor'({ id, note }, sender) {
+    await openEditor(sender.tab, id, note);
   },
 };
 
@@ -178,25 +192,27 @@ async function deliver(tab, shots, settings, note) {
   const action = settings.afterCapture;
   const many = shots.length > 1;
   const seriesNote = many ? `${shots.length} Bilder aufgenommen – alle findest du unten im Verlauf.` : '';
+  const combinedNote = [seriesNote, note].filter(Boolean).join(' ');
+  const editorAction = { id: shots[0].id, note: combinedNote };
 
   if (action === 'editor') {
-    await openEditor(tab, shots[0].id, [seriesNote, note].filter(Boolean).join(' '));
+    await openEditor(tab, shots[0].id, combinedNote);
     return;
   }
 
   if (action === 'clipboard') {
-    if (many) {
-      await openEditor(tab, shots[0].id, `${seriesNote} In die Zwischenablage passt nur ein Bild – bitte im Editor kopieren.`);
-      return;
-    }
     const { canvas } = render(shots[0].bitmap, shots[0].meta, settings);
     const png = await exportBlob(canvas, 'png');
     const base64 = bytesToBase64(new Uint8Array(await png.arrayBuffer()));
     const res = await sendToTab(tab.id, { type: 'webshot:copy', base64 }).catch((e) => ({ ok: false, error: errorText(e) }));
     if (res?.ok) {
-      await toast(tab.id, `In die Zwischenablage kopiert (${canvas.width} × ${canvas.height} px)`, 'success', note);
+      const msg = many
+        ? `1. Bild in die Zwischenablage kopiert (${canvas.width} × ${canvas.height} px)`
+        : `In die Zwischenablage kopiert (${canvas.width} × ${canvas.height} px)`;
+      await toast(tab.id, msg, 'success', combinedNote, editorAction);
     } else {
-      await openEditor(tab, shots[0].id, 'Kopieren direkt auf der Seite war nicht möglich – bitte im Editor kopieren.');
+      const fallbackNote = [seriesNote, 'Kopieren direkt auf der Seite war nicht möglich – bitte im Editor kopieren.', note].filter(Boolean).join(' ');
+      await openEditor(tab, shots[0].id, fallbackNote);
     }
     return;
   }
@@ -212,21 +228,22 @@ async function deliver(tab, shots, settings, note) {
     await chrome.downloads.download({ url: await blobToDataUrl(blob), filename, saveAs: settings.saveAs && !many });
     names.push(filename);
   }
-  await toast(tab.id, many ? `${names.length} Bilder gespeichert` : `Gespeichert: ${names[0]}`, 'success', note);
+  await toast(tab.id, many ? `${names.length} Bilder gespeichert` : `Gespeichert: ${names[0]}`, 'success', combinedNote, editorAction);
 }
 
 async function openEditor(tab, id, note) {
   const params = new URLSearchParams({ id });
   if (note) params.set('note', note);
-  await chrome.tabs.create({
-    url: chrome.runtime.getURL(`editor/editor.html#${params}`),
-    index: tab.index + 1,
-    openerTabId: tab.id,
-  });
+  const opts = { url: chrome.runtime.getURL(`editor/editor.html#${params}`) };
+  if (tab) {
+    opts.index = tab.index + 1;
+    opts.openerTabId = tab.id;
+  }
+  await chrome.tabs.create(opts);
 }
 
-function toast(tabId, text, kind = 'info', note = '') {
-  return sendToTab(tabId, { type: 'webshot:toast', text, kind, note }).catch(() => {});
+function toast(tabId, text, kind = 'info', note = '', action = null) {
+  return sendToTab(tabId, { type: 'webshot:toast', text, kind, note, action }).catch(() => {});
 }
 
 // --- Standard-Modus: captureVisibleTab, bei Bedarf gekachelt --------------

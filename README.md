@@ -48,7 +48,7 @@ Es gibt keinen Build-Schritt. Nach Codeänderungen auf der Erweiterungskarte auf
 - **Hintergrund & Schatten:** äußerer Rand mit Farbe oder Verlauf, weicher Schatten.
 - **Export:** Skalierung (Auto, 1×–4×), PNG/JPEG/WebP, Qualität, Dateiname mit Platzhaltern
   `{host}` `{title}` `{tag}` `{date}` `{time}`.
-- **Nach der Aufnahme:** Editor öffnen, direkt speichern oder in die Zwischenablage kopieren.
+- **Nach der Aufnahme:** Standardmäßig direkt in die Zwischenablage kopieren (mit Hinweis-Toast am Bildschirmrand zum Öffnen im Editor); alternativ direkt im Editor öffnen oder herunterladen.
 - **Mehrere Ziele:** als ein gemeinsames Bild oder als einzelne, nummerierte Bilder.
 - **Timer:** Countdown vor der Aufnahme, damit Hover-Zustände und Menüs mit aufs Bild kommen.
 - **Fixierte Elemente:** *Auto* blendet Sticky-Header und schwebende Buttons nur bei langen, zusammengesetzten

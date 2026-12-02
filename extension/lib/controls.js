@@ -340,9 +340,9 @@ export function mountControls(root, settings, { context = 'popup', onChange = ()
       row(
         'Danach',
         segmented('afterCapture', [
+          ['clipboard', 'Kopieren', 'In die Zwischenablage kopieren'],
           ['editor', 'Editor', 'Im Editor öffnen und nachbearbeiten'],
           ['download', 'Speichern', 'Direkt herunterladen'],
-          ['clipboard', 'Kopieren', 'In die Zwischenablage kopieren'],
         ]),
       ),
       row(
