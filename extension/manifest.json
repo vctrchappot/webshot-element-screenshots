@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "WebShot – Element-Screenshots",
+  "short_name": "WebShot",
+  "version": "1.1.0",
+  "description": "Screenshots einzelner HTML-Elemente – mit Abstand, Hintergrund, Schatten, abgerundeten Ecken und Editor.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "unlimitedStorage",
+    "downloads",
+    "contextMenus",
+    "clipboardWrite"
+  ],
+  "optional_permissions": ["debugger"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "WebShot – Element aufnehmen",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "commands": {
+    "start-picker": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Element-Auswahl starten"
+    }
+  }
+}

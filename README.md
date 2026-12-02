@@ -2,4 +2,87 @@
 
 # WebShot
 
-Created in [T3 Code](https://t3.codes).
+Chrome-Erweiterung für Screenshots einzelner HTML-Elemente – mit einstellbarem Abstand (Padding),
+Füllung, abgerundeten Ecken, Rahmen, Hintergrund, Schatten, HD-Auflösung und Editor mit Verlauf.
+
+Das vollständige Konzept steht in [docs/KONZEPT.md](docs/KONZEPT.md).
+
+## Installation (Entwicklermodus)
+
+1. `chrome://extensions` öffnen.
+2. Oben rechts den **Entwicklermodus** einschalten.
+3. **Entpackte Erweiterung laden** → den Ordner [`extension/`](extension) auswählen.
+4. WebShot in der Symbolleiste anheften (Puzzle-Symbol → Pin).
+
+Es gibt keinen Build-Schritt. Nach Codeänderungen auf der Erweiterungskarte auf ↻ klicken.
+
+## Benutzung
+
+- **Popup → „Element auswählen“** oder **`Alt+Shift+S`** oder **Rechtsklick → „Element aufnehmen (WebShot)“**.
+- Mit der Maus auf das gewünschte Element zeigen und klicken.
+- Alternativ im Popup einen **CSS-Selektor** eingeben (z. B. `#header`, `.card:nth-child(2)`).
+
+| Taste | Funktion im Auswahlmodus |
+| --- | --- |
+| Klick / `Enter` | Element aufnehmen |
+| Ziehen | Bereich aufziehen und aufnehmen |
+| `Shift`+Klick / `Shift`+Ziehen | mehrere Elemente/Bereiche sammeln, dann `Enter` |
+| `Rücktaste` | zuletzt gesammeltes Ziel entfernen |
+| `T` | Timer umschalten (aus, 3, 5, 10 s) – z. B. um ein Menü per Hover zu öffnen |
+| `↑` / `↓` | Eltern- / Kind-Element |
+| `←` / `→` | vorheriges / nächstes Geschwister-Element |
+| `+` / `−` | Abstand um 4 px ändern |
+| `H` / `U` | markiertes Element ausblenden / wieder einblenden |
+| `Esc` | abbrechen |
+
+### Optionen
+
+- **Abstand:** für alle Seiten oder einzeln. Füllung mit dem echten **Seiteninhalt**, einer **Farbe** oder **transparent**.
+- **Form:** Eckenradius, Rahmen (Breite, Farbe).
+- **Hintergrund & Schatten:** äußerer Rand mit Farbe oder Verlauf, weicher Schatten.
+- **Export:** Skalierung (Auto, 1×–4×), PNG/JPEG/WebP, Qualität, Dateiname mit Platzhaltern
+  `{host}` `{title}` `{tag}` `{date}` `{time}`.
+- **Nach der Aufnahme:** Editor öffnen, direkt speichern oder in die Zwischenablage kopieren.
+- **Mehrere Ziele:** als ein gemeinsames Bild oder als einzelne, nummerierte Bilder.
+- **Timer:** Countdown vor der Aufnahme, damit Hover-Zustände und Menüs mit aufs Bild kommen.
+- **Fixierte Elemente ausblenden:** Sticky-Header und schwebende Buttons erscheinen nicht im Bild.
+- **HD-Modus:** echte hohe Auflösung und große Elemente ohne Scrollen (über das DevTools-Protokoll;
+  die Berechtigung wird erst beim Einschalten angefragt).
+
+Elemente, die größer als das Browserfenster sind, werden automatisch gescrollt und zusammengesetzt.
+
+### Editor
+
+Jede Aufnahme landet im Editor-Verlauf (lokal, letzte 30). Dort lassen sich alle Gestaltungs- und
+Exportoptionen nachträglich ändern. `Strg+S` lädt herunter, `Strg+C` kopiert,
+„Als Standard übernehmen“ speichert die Einstellungen für künftige Aufnahmen.
+
+## Entwicklung
+
+```sh
+npm install          # nur für die E2E-Tests (puppeteer-core, nutzt das installierte Chrome)
+npm run lint         # Manifest, Dateiverweise, Syntax
+npm test             # Unit-Tests
+npm run test:e2e     # End-to-End im echten Chrome (CHROME_PATH setzen, falls nicht gefunden)
+```
+
+## Projektstruktur
+
+```
+extension/
+├─ manifest.json
+├─ background.js        Service Worker: Ablauf der Aufnahme, Export, Kontextmenü, Tastenkürzel
+├─ content/picker.js    Auswahlmodus in der Seite, Messen/Scrollen, Zwischenablage, Hinweise
+├─ popup/               Start und Einstellungen
+├─ editor/              Vorschau, Nachbearbeitung, Verlauf
+├─ lib/                 Einstellungen, Formular, Bildaufbau, IndexedDB, Hilfsfunktionen
+└─ icons/
+scripts/check.mjs       statische Prüfung (npm run lint)
+tests/unit/             Unit-Tests
+tests/e2e/              End-to-End-Tests mit Testseite
+```
+
+## Datenschutz
+
+Alles bleibt lokal: Einstellungen in `chrome.storage.local`, Aufnahmen in IndexedDB der Erweiterung.
+WebShot greift nur auf den Tab zu, in dem es aktiv aufgerufen wurde (`activeTab`).
